@@ -4,6 +4,7 @@
   import type { Rect } from '../model/types';
   import PdfPage from './PdfPage.svelte';
   import { ocrTextIn } from './ocr';
+  import { mergeRects } from './lines';
 
   let { onselect }: { onselect: (s: PendingSelection | null) => void } = $props();
 
@@ -130,22 +131,6 @@
 
   // ------------------------------------------------------------ selection & mentions
 
-  function mergeRects(rects: Rect[]): Rect[] {
-    const out: Rect[] = [];
-    for (const r of rects.filter((r) => r.w > 0.002 && r.h > 0.002).sort((a, b) => a.y - b.y || a.x - b.x)) {
-      const last = out[out.length - 1];
-      if (last && Math.abs(last.y - r.y) < last.h * 0.5 && r.x <= last.x + last.w + 0.02) {
-        const x1 = Math.max(last.x + last.w, r.x + r.w);
-        const y1 = Math.max(last.y + last.h, r.y + r.h);
-        last.x = Math.min(last.x, r.x);
-        last.y = Math.min(last.y, r.y);
-        last.w = x1 - last.x;
-        last.h = y1 - last.y;
-      } else out.push({ ...r });
-    }
-    return out;
-  }
-
   function onmouseup(ev: MouseEvent) {
     if (tool === 'box' || ev.altKey) return;
     const target = ev.target as HTMLElement;
@@ -209,8 +194,13 @@
     <progress max={app.ocrJob.total} value={app.ocrJob.done}></progress>
     <button onclick={() => app.cancelOcr()}>Stop</button>
   {:else}
-    <button onclick={() => app.ocrAll()} title="Recognise text on scanned pages so names get linked and text can be selected">
+    <button onclick={() => app.ocrAll()} disabled={!!app.analysisJob} title="Recognise text on scanned pages so names get linked and text can be selected">
       OCR scanned pages{ocrCount ? ` (${ocrCount} done)` : ''}
+    </button>
+  {/if}
+  {#if Object.keys(app.layouts).length}
+    <button class:on={app.showLayout} onclick={() => (app.showLayout = !app.showLayout)} title="Show detected columns, lines (in reading order) and headings (orange)">
+      ▦ Layout
     </button>
   {/if}
   <span class="muted">{doc.numPages} pages{anyScanned && !ocrCount ? ' · scanned: draw boxes or run OCR' : ''}</span>

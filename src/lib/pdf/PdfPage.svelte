@@ -24,6 +24,11 @@
   } = $props();
 
   let ocrDiv = $state<HTMLDivElement>();
+  const typeOf = (id: string) => app.entityById.get(id)?.type;
+  const preview = $derived(
+    (app.previewAnchors ?? []).flatMap((a) => (a.kind === 'pdf' && a.page === pageNo ? a.rects : [])),
+  );
+  const layout = $derived(app.showLayout ? app.layouts[pageNo] : undefined);
   const ocr = $derived(app.ocr[pageNo]);
   const scanned = $derived(app.scannedPages.has(pageNo));
 
@@ -44,7 +49,7 @@
     ocr;
     width;
     const m = app.matcher;
-    if (ocrDiv) highlightMentions(Array.from(ocrDiv.querySelectorAll<HTMLElement>('span.ow')), m);
+    if (ocrDiv) highlightMentions(Array.from(ocrDiv.querySelectorAll<HTMLElement>('span.ow')), m, typeOf);
   });
 
   let canvas = $state<HTMLCanvasElement>();
@@ -91,7 +96,7 @@
   });
 
   $effect(() => {
-    if (textDivs.length) highlightMentions(textDivs, app.matcher);
+    if (textDivs.length) highlightMentions(textDivs, app.matcher, typeOf);
   });
 
   const chapterOverlays = $derived(
@@ -123,7 +128,7 @@
   <div class="textLayer" bind:this={textDiv}></div>
   {#if ocr && scanned}
     <div class="textLayer ocrLayer" bind:this={ocrDiv}>
-      {#each ocr.lines as line, li (li)}{#each line as w, wi (wi)}<span
+      {#each ocr.lines as line, li (li)}{#each line.words as w, wi (wi)}<span
             class="ow"
             style:left="{w.x * 100}%"
             style:top="{w.y * 100}%"
@@ -175,6 +180,30 @@
       {o.e.name}
     </div>
   {/each}
+  {#each preview as r, j (j)}
+    <div class="prev" style:left="{r.x * 100}%" style:top="{r.y * 100}%" style:width="{r.w * 100}%" style:height="{r.h * 100}%"></div>
+  {/each}
+  {#if layout}
+    <div class="lay">
+      {#each layout.columns as [a, b], i (i)}
+        <div class="lcol" style:left="{a * 100}%" style:width="{(b - a) * 100}%"><span>col {i + 1}</span></div>
+      {/each}
+      {#each layout.lines as l, i (i)}
+        <div
+          class="lline"
+          class:span={l.spanning}
+          class:head={l.heading}
+          style:left="{l.box.x * 100}%"
+          style:top="{l.box.y * 100}%"
+          style:width="{l.box.w * 100}%"
+          style:height="{l.box.h * 100}%"
+          title={`#${i + 1}${l.heading ? ' heading' : ''}${l.spanning ? ' spanning' : ''} · col ${l.col + 1} · zone ${l.zone}`}
+        >
+          <span class="lno">{i + 1}</span>
+        </div>
+      {/each}
+    </div>
+  {/if}
   <div class="pno">{pageNo}</div>
 </div>
 
@@ -255,6 +284,55 @@
     color: #000;
     cursor: pointer;
     z-index: 3;
+  }
+  .prev {
+    position: absolute;
+    outline: 3px solid #1e9bff;
+    background: rgb(30 155 255 / 0.15);
+    pointer-events: none;
+    z-index: 6;
+  }
+  .lay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 4;
+  }
+  .lcol {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: rgb(0 200 120 / 0.06);
+    border-left: 1px dashed rgb(0 160 100 / 0.8);
+    border-right: 1px dashed rgb(0 160 100 / 0.8);
+  }
+  .lcol span {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    font-size: 0.65rem;
+    color: rgb(0 120 80);
+  }
+  .lline {
+    position: absolute;
+    outline: 1px solid rgb(0 120 255 / 0.45);
+    pointer-events: auto;
+  }
+  .lline.span {
+    outline-color: rgb(200 0 200 / 0.8);
+  }
+  .lline.head {
+    outline: 2px solid rgb(255 140 0);
+    background: rgb(255 140 0 / 0.12);
+  }
+  .lno {
+    position: absolute;
+    right: 100%;
+    top: 0;
+    font-size: 0.55rem;
+    line-height: 1;
+    color: rgb(0 90 200);
+    padding-right: 1px;
   }
   .pno {
     position: absolute;

@@ -2,7 +2,7 @@ import type { Matcher } from '../linker/matcher';
 
 /** Wraps entity mentions inside a rendered pdf.js text layer with <span class="pmention">.
  *  Text items are joined with spaces (line ends) so names broken across lines still match. */
-export function highlightMentions(divs: HTMLElement[], matcher: Matcher) {
+export function highlightMentions(divs: HTMLElement[], matcher: Matcher, typeOf?: (id: string) => string | undefined) {
   // restore plain text first (idempotent re-highlighting)
   const texts = divs.map((d) => {
     if (d.dataset.orig === undefined) d.dataset.orig = d.textContent ?? '';
@@ -42,7 +42,8 @@ export function highlightMentions(divs: HTMLElement[], matcher: Matcher) {
     for (const [s, e, id] of ranges) {
       if (s > pos) frag.append(t.slice(pos, s));
       const span = document.createElement('span');
-      span.className = 'pmention';
+      const type = typeOf?.(id);
+      span.className = type ? `pmention t-${type}` : 'pmention';
       span.dataset.entity = id;
       span.textContent = t.slice(s, e);
       frag.append(span);

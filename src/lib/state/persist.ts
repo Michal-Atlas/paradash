@@ -37,9 +37,9 @@ export function downloadText(filename: string, text: string, mime = 'application
 }
 
 export async function saveOcr(sha256: string, pages: Record<number, unknown>): Promise<void> {
-  if (store) await set('ocr:' + sha256, pages, store);
+  if (store) await set('ocr3:' + sha256, pages, store);
 }
 
 export async function loadOcr<T>(sha256: string): Promise<Record<number, T> | undefined> {
-  return store ? get<Record<number, T>>('ocr:' + sha256, store) : undefined;
+  return store ? get<Record<number, T>>('ocr3:' + sha256, store) : undefined;
 }

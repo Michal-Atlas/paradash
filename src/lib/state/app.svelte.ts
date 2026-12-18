@@ -4,10 +4,20 @@ import { emptyAdventure, newEntity, type Adventure, type Anchor, type Chapter, t
 import { parseAdventure, serializeAdventure } from '../model/xml';
 import { openPdf, outlineToChapters, slugify, type PDFDocumentProxy } from '../pdf/pdf';
 import { loadOcr, loadPdf, loadSavedXml, saveOcr, savePdf, saveXml, sha256Hex } from './persist';
-import { ocrPage, ocrRegion, type OcrPage } from '../pdf/ocr';
-import type { Rect } from '../model/types';
+import { nativePageLines, ocrPage, ocrRegion, type OcrPage } from '../pdf/ocr';
+import { defaultAnalysis, type AnalysisSettings, type Rect } from '../model/types';
+import { analysePage, buildDoc, type DocText, type PageLayout } from '../analysis/layout';
+import {
+  applyAnalysis,
+  detect,
+  removeAutoDetected,
+  type AnalysisResult,
+  type ApplyChoice,
+  type ApplySummary,
+} from '../analysis/detect';
+import type { PageLines } from '../pdf/lines';
 
-export type Tab = 'play' | 'entities' | 'choices' | 'xml';
+export type Tab = 'play' | 'entities' | 'choices' | 'analyze' | 'xml';
 
 export interface HoverState {
   entityId: string;
@@ -46,6 +56,19 @@ class AppState {
   ocrJob = $state<{ done: number; total: number; page?: number } | null>(null);
   /** Pages known to have no embedded text (scans). */
   scannedPages = $state.raw<Set<number>>(new Set());
+
+  // ------------------------------------------------------------ analysis state
+  /** last analysis: text stream + suggestions (not saved; re-run after reload) */
+  analysisDoc = $state.raw<DocText | null>(null);
+  analysis = $state.raw<AnalysisResult | null>(null);
+  analysisJob = $state<{ done: number; total: number; page?: number; phase: string } | null>(null);
+  /** detected page layouts, drawn by the layout overlay */
+  layouts = $state.raw<Record<number, PageLayout>>({});
+  showLayout = $state(false);
+  /** anchors outlined on the PDF while hovering a suggestion */
+  previewAnchors = $state.raw<Anchor[] | null>(null);
+  /** embedded-text lines of non-scanned pages (cache) */
+  #native: Record<number, PageLines> = {};
 
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -92,6 +115,11 @@ class AppState {
     this.pdf = doc;
     this.ocr = {};
     this.scannedPages = new Set();
+    this.#native = {};
+    this.analysis = null;
+    this.analysisDoc = null;
+    this.layouts = {};
+    this.previewAnchors = null;
     if (doc && sha) this.ocr = (await loadOcr<OcrPage>(sha)) ?? {};
   }
 
@@ -270,6 +298,87 @@ class AppState {
   cancelOcr() {
     this.#ocrRun++;
     this.ocrJob = null;
+  }
+
+  // ------------------------------------------------------------ analysis
+
+  get analysisSettings(): AnalysisSettings {
+    return this.adv.analysis ?? defaultAnalysis();
+  }
+
+  setAnalysisSettings(patch: Partial<AnalysisSettings>) {
+    this.adv.analysis = { ...this.analysisSettings, ...patch };
+  }
+
+  /** Text lines of a page: embedded text if it has any, else OCR (run now if missing). */
+  async #pageLines(doc: PDFDocumentProxy, p: number): Promise<PageLines> {
+    if (this.ocr[p]) return this.ocr[p];
+    if (this.#native[p]) return this.#native[p];
+    const tc = await (await doc.getPage(p)).getTextContent();
+    const hasText = tc.items.some((i) => 'str' in i && i.str.trim());
+    this.markScanned(p, !hasText);
+    if (hasText) return (this.#native[p] = await nativePageLines(doc, p));
+    const res = await ocrPage(doc, p);
+    if (this.pdf === doc) await this.#storeOcr(p, res);
+    return res;
+  }
+
+  #anaRun = 0;
+
+  /** Reads pages start..end (OCR where needed), analyses layout, and proposes locations + characters. */
+  async analyze() {
+    const doc = this.pdf;
+    if (!doc || this.analysisJob) return;
+    this.cancelOcr();
+    const run = ++this.#anaRun;
+    const live = () => run === this.#anaRun && this.pdf === doc;
+    const s = this.analysisSettings;
+    const start = Math.max(1, Math.min(s.start, doc.numPages));
+    const end = Math.max(start, Math.min(s.end ?? doc.numPages, doc.numPages));
+    const total = end - start + 1;
+    const pages: PageLayout[] = [];
+    try {
+      for (let p = start; p <= end; p++) {
+        if (!live()) return;
+        this.analysisJob = { done: p - start, total, page: p, phase: this.ocr[p] ? 'reading' : 'reading / OCR' };
+        const lines = await this.#pageLines(doc, p);
+        pages.push(analysePage(p, lines, s));
+      }
+      if (!live()) return;
+      this.analysisJob = { done: total, total, phase: 'detecting' };
+      const text = buildDoc(pages);
+      this.layouts = Object.fromEntries(pages.map((pl) => [pl.page, pl]));
+      this.analysisDoc = text;
+      this.analysis = detect(text, $state.snapshot(this.adv) as Adventure, s);
+    } catch (e) {
+      if (live()) this.error = `Analysis failed: ${e}`;
+    } finally {
+      if (run === this.#anaRun) this.analysisJob = null;
+    }
+  }
+
+  cancelAnalysis() {
+    this.#anaRun++;
+    this.analysisJob = null;
+  }
+
+  /** Re-runs detection on the text already read (after accepting, or after changing name/location settings). */
+  redetect() {
+    if (this.analysisDoc) this.analysis = detect(this.analysisDoc, $state.snapshot(this.adv) as Adventure, this.analysisSettings);
+  }
+
+  acceptAnalysis(choice: ApplyChoice): ApplySummary | undefined {
+    if (!this.analysis) return;
+    const sum = applyAnalysis(this.adv, this.analysis, choice, uniqueId, slugify);
+    this.redetect();
+    return sum;
+  }
+
+  removeAutoDetected() {
+    const r = removeAutoDetected(this.adv);
+    if (this.selectedEntityId && !this.entityById.has(this.selectedEntityId)) this.selectedEntityId = null;
+    this.redetect();
+    return r;
   }
 
   // ------------------------------------------------------------ choices

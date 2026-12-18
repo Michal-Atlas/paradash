@@ -16,20 +16,23 @@ export async function openPdf(bytes: ArrayBuffer): Promise<PDFDocumentProxy> {
 const PREVIEW_SCALE = 2;
 const pageCanvases = new WeakMap<PDFDocumentProxy, Map<number, Promise<HTMLCanvasElement>>>();
 
+/** Renders a page into a new canvas (not cached). */
+export async function renderPageUncached(doc: PDFDocumentProxy, pageNo: number, scale: number): Promise<HTMLCanvasElement> {
+  const page = await doc.getPage(pageNo);
+  const vp = page.getViewport({ scale });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(vp.width);
+  canvas.height = Math.ceil(vp.height);
+  await page.render({ canvas, viewport: vp }).promise;
+  return canvas;
+}
+
 export function renderPageCanvas(doc: PDFDocumentProxy, pageNo: number): Promise<HTMLCanvasElement> {
   let m = pageCanvases.get(doc);
   if (!m) pageCanvases.set(doc, (m = new Map()));
   let p = m.get(pageNo);
   if (!p) {
-    p = (async () => {
-      const page = await doc.getPage(pageNo);
-      const vp = page.getViewport({ scale: PREVIEW_SCALE });
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.ceil(vp.width);
-      canvas.height = Math.ceil(vp.height);
-      await page.render({ canvas, viewport: vp }).promise;
-      return canvas;
-    })();
+    p = renderPageUncached(doc, pageNo, PREVIEW_SCALE);
     m.set(pageNo, p);
     // keep the cache small
     if (m.size > 12) m.delete(m.keys().next().value!);
