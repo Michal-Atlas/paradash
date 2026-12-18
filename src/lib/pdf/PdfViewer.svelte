@@ -194,13 +194,8 @@
     <progress max={app.ocrJob.total} value={app.ocrJob.done}></progress>
     <button onclick={() => app.cancelOcr()}>Stop</button>
   {:else}
-    <button onclick={() => app.ocrAll()} disabled={!!app.analysisJob} title="Recognise text on scanned pages so names get linked and text can be selected">
+    <button onclick={() => app.ocrAll()} disabled={!!app.linkJob} title="Recognise text on scanned pages so names get linked and text can be selected">
       OCR scanned pages{ocrCount ? ` (${ocrCount} done)` : ''}
-    </button>
-  {/if}
-  {#if Object.keys(app.layouts).length}
-    <button class:on={app.showLayout} onclick={() => (app.showLayout = !app.showLayout)} title="Show detected columns, lines (in reading order) and headings (orange)">
-      ▦ Layout
     </button>
   {/if}
   <span class="muted">{doc.numPages} pages{anyScanned && !ocrCount ? ' · scanned: draw boxes or run OCR' : ''}</span>

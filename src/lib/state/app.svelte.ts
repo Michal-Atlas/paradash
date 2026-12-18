@@ -4,24 +4,20 @@ import { emptyAdventure, newEntity, type Adventure, type Anchor, type Chapter, t
 import { parseAdventure, serializeAdventure } from '../model/xml';
 import { openPdf, outlineToChapters, slugify, type PDFDocumentProxy } from '../pdf/pdf';
 import { loadOcr, loadPdf, loadSavedXml, saveOcr, savePdf, saveXml, sha256Hex } from './persist';
-import { nativePageLines, ocrPage, ocrRegion, type OcrPage } from '../pdf/ocr';
+import { addBoldness, nativePageLines, ocrPage, ocrRegion, type OcrPage } from '../pdf/ocr';
 import { defaultAnalysis, type AnalysisSettings, type Rect } from '../model/types';
-import { analysePage, buildDoc, type DocText, type PageLayout } from '../analysis/layout';
-import {
-  applyAnalysis,
-  detect,
-  removeAutoDetected,
-  type AnalysisResult,
-  type ApplyChoice,
-  type ApplySummary,
-} from '../analysis/detect';
+import { findTerms, type Term } from '../analysis/links';
 import type { PageLines } from '../pdf/lines';
 
-export type Tab = 'play' | 'entities' | 'choices' | 'analyze' | 'xml';
+export type Tab = 'play' | 'entities' | 'choices' | 'links' | 'xml';
 
+export type HoverItem = { kind: 'entity'; id: string } | { kind: 'term'; id: string };
+
+/** One open hover card; cards opened from links inside a card stack on top of it. */
 export interface HoverState {
-  entityId: string;
+  item: HoverItem;
   rect: { left: number; top: number; bottom: number; right: number };
+  anchor: Element;
 }
 
 function uniqueId(base: string, taken: Iterable<string>): string {
@@ -38,7 +34,10 @@ class AppState {
   pdfMissing = $derived(this.adv.source.kind === 'pdf' && !this.pdf);
   tab = $state<Tab>('play');
   selectedEntityId = $state<string | null>(null);
-  hover = $state<HoverState | null>(null);
+  /** open hover cards, bottom first */
+  hovers = $state.raw<HoverState[]>([]);
+  /** entity of the topmost entity card (highlighted on the page) */
+  hoverEntityId = $derived(this.hovers.findLast((h) => h.item.kind === 'entity')?.item.id ?? null);
   /** Source viewers watch this to scroll; nonce forces re-trigger. */
   jump = $state<{ anchor: Anchor; nonce: number } | null>(null);
   error = $state<string | null>(null);
@@ -57,18 +56,35 @@ class AppState {
   /** Pages known to have no embedded text (scans). */
   scannedPages = $state.raw<Set<number>>(new Set());
 
-  // ------------------------------------------------------------ analysis state
-  /** last analysis: text stream + suggestions (not saved; re-run after reload) */
-  analysisDoc = $state.raw<DocText | null>(null);
-  analysis = $state.raw<AnalysisResult | null>(null);
-  analysisJob = $state<{ done: number; total: number; page?: number; phase: string } | null>(null);
-  /** detected page layouts, drawn by the layout overlay */
-  layouts = $state.raw<Record<number, PageLayout>>({});
-  showLayout = $state(false);
-  /** anchors outlined on the PDF while hovering a suggestion */
+  // ------------------------------------------------------------ automatic links
+  /** lines of pages with embedded text (scanned pages use `ocr`) */
+  native = $state.raw<Record<number, PageLines>>({});
+  linkJob = $state<{ done: number; total: number; page?: number; phase: string } | null>(null);
+  /** anchors outlined on the PDF while hovering a row in the Links tab */
   previewAnchors = $state.raw<Anchor[] | null>(null);
-  /** embedded-text lines of non-scanned pages (cache) */
-  #native: Record<number, PageLines> = {};
+  /** emphasised words and where else they appear (only once "Find links" has been used for this adventure) */
+  terms: Term[] = $derived.by(() => {
+    const s = this.adv.analysis;
+    if (!s || !this.pdf) return [];
+    const end = s.end ?? this.pdf.numPages;
+    const pages: { page: number; lines: PageLines }[] = [];
+    for (let p = s.start; p <= end; p++) {
+      const lines = this.ocr[p] ?? this.native[p];
+      if (lines) pages.push({ page: p, lines });
+    }
+    return findTerms(pages, s);
+  });
+  termById = $derived(new Map(this.terms.map((t) => [t.id, t])));
+  /** per page: link rects to draw (occurrences, and the emphasised definition itself) */
+  termLinksByPage = $derived.by(() => {
+    const by: Record<number, { id: string; rects: Rect[]; def: boolean }[]> = {};
+    for (const t of this.terms) {
+      if (!t.occ.length) continue;
+      (by[t.def.page] ??= []).push({ id: t.id, rects: t.def.rects, def: true });
+      for (const o of t.occ) (by[o.page] ??= []).push({ id: t.id, rects: o.rects, def: false });
+    }
+    return by;
+  });
 
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -115,12 +131,12 @@ class AppState {
     this.pdf = doc;
     this.ocr = {};
     this.scannedPages = new Set();
-    this.#native = {};
-    this.analysis = null;
-    this.analysisDoc = null;
-    this.layouts = {};
+    this.native = {};
     this.previewAnchors = null;
+    this.cancelLinks();
     if (doc && sha) this.ocr = (await loadOcr<OcrPage>(sha)) ?? {};
+    // links were set up for this adventure: read embedded text again (fast, no OCR)
+    if (doc && this.adv.analysis) this.findLinks(false);
   }
 
   newAdventure() {
@@ -184,7 +200,7 @@ class AppState {
   openEntity(id: string) {
     this.selectedEntityId = id;
     this.tab = 'entities';
-    this.hover = null;
+    this.closeHovers();
   }
 
   goTo(anchor: Anchor) {
@@ -300,7 +316,7 @@ class AppState {
     this.ocrJob = null;
   }
 
-  // ------------------------------------------------------------ analysis
+  // ------------------------------------------------------------ automatic links
 
   get analysisSettings(): AnalysisSettings {
     return this.adv.analysis ?? defaultAnalysis();
@@ -310,75 +326,88 @@ class AppState {
     this.adv.analysis = { ...this.analysisSettings, ...patch };
   }
 
-  /** Text lines of a page: embedded text if it has any, else OCR (run now if missing). */
-  async #pageLines(doc: PDFDocumentProxy, p: number): Promise<PageLines> {
-    if (this.ocr[p]) return this.ocr[p];
-    if (this.#native[p]) return this.#native[p];
-    const tc = await (await doc.getPage(p)).getTextContent();
-    const hasText = tc.items.some((i) => 'str' in i && i.str.trim());
-    this.markScanned(p, !hasText);
-    if (hasText) return (this.#native[p] = await nativePageLines(doc, p));
-    const res = await ocrPage(doc, p);
-    if (this.pdf === doc) await this.#storeOcr(p, res);
-    return res;
+  ignoreTerm(id: string, on = true) {
+    const s = this.analysisSettings;
+    const ignore = s.ignore.filter((k) => k !== id);
+    if (on) ignore.push(id);
+    this.setAnalysisSettings({ ignore });
   }
 
-  #anaRun = 0;
+  #linkRun = 0;
 
-  /** Reads pages start..end (OCR where needed), analyses layout, and proposes locations + characters. */
-  async analyze() {
+  /** Reads the pages in range: embedded text, existing OCR (adding boldness if missing), and — if `ocr` — OCR for the rest. */
+  async findLinks(ocr = true) {
     const doc = this.pdf;
-    if (!doc || this.analysisJob) return;
-    this.cancelOcr();
-    const run = ++this.#anaRun;
-    const live = () => run === this.#anaRun && this.pdf === doc;
+    if (!doc || this.linkJob) return;
+    if (!this.adv.analysis) this.adv.analysis = defaultAnalysis();
+    if (ocr) this.cancelOcr();
+    const run = ++this.#linkRun;
+    const live = () => run === this.#linkRun && this.pdf === doc;
     const s = this.analysisSettings;
     const start = Math.max(1, Math.min(s.start, doc.numPages));
     const end = Math.max(start, Math.min(s.end ?? doc.numPages, doc.numPages));
     const total = end - start + 1;
-    const pages: PageLayout[] = [];
     try {
       for (let p = start; p <= end; p++) {
         if (!live()) return;
-        this.analysisJob = { done: p - start, total, page: p, phase: this.ocr[p] ? 'reading' : 'reading / OCR' };
-        const lines = await this.#pageLines(doc, p);
-        pages.push(analysePage(p, lines, s));
+        const have = this.ocr[p];
+        if (have) {
+          if (have.lines.some((l) => l.words.some((w) => w.b == null))) {
+            this.linkJob = { done: p - start, total, page: p, phase: 'measuring bold' };
+            const res = await addBoldness(doc, p, have);
+            if (!live()) return;
+            await this.#storeOcr(p, res);
+          }
+          continue;
+        }
+        if (this.native[p]) continue;
+        this.linkJob = { done: p - start, total, page: p, phase: 'reading' };
+        const tc = await (await doc.getPage(p)).getTextContent();
+        const hasText = tc.items.some((i) => 'str' in i && i.str.trim());
+        this.markScanned(p, !hasText);
+        if (hasText) {
+          const lines = await nativePageLines(doc, p);
+          if (live()) this.native = { ...this.native, [p]: lines };
+        } else if (ocr) {
+          this.linkJob = { done: p - start, total, page: p, phase: 'OCR' };
+          const res = await ocrPage(doc, p);
+          if (!live()) return;
+          await this.#storeOcr(p, res);
+        }
       }
-      if (!live()) return;
-      this.analysisJob = { done: total, total, phase: 'detecting' };
-      const text = buildDoc(pages);
-      this.layouts = Object.fromEntries(pages.map((pl) => [pl.page, pl]));
-      this.analysisDoc = text;
-      this.analysis = detect(text, $state.snapshot(this.adv) as Adventure, s);
     } catch (e) {
-      if (live()) this.error = `Analysis failed: ${e}`;
+      if (live()) this.error = `Finding links failed: ${e}`;
     } finally {
-      if (run === this.#anaRun) this.analysisJob = null;
+      if (run === this.#linkRun) this.linkJob = null;
     }
   }
 
-  cancelAnalysis() {
-    this.#anaRun++;
-    this.analysisJob = null;
+  /** Scrolls to where a term is emphasised (its heading / bold words). */
+  goToTerm(id: string) {
+    const t = this.termById.get(id);
+    if (t) this.goTo({ kind: 'pdf', page: t.def.page, rects: t.block.rects });
   }
 
-  /** Re-runs detection on the text already read (after accepting, or after changing name/location settings). */
-  redetect() {
-    if (this.analysisDoc) this.analysis = detect(this.analysisDoc, $state.snapshot(this.adv) as Adventure, this.analysisSettings);
+  cancelLinks() {
+    this.#linkRun++;
+    this.linkJob = null;
   }
 
-  acceptAnalysis(choice: ApplyChoice): ApplySummary | undefined {
-    if (!this.analysis) return;
-    const sum = applyAnalysis(this.adv, this.analysis, choice, uniqueId, slugify);
-    this.redetect();
-    return sum;
-  }
-
+  /** Removes chapters/entities created by the earlier "Analyze" feature (origin="auto"). */
   removeAutoDetected() {
-    const r = removeAutoDetected(this.adv);
+    const removed = new Set(this.flatChapters.filter((f) => f.chapter.origin === 'auto').map((f) => f.chapter.id));
+    const strip = (list: Chapter[]): Chapter[] =>
+      list.flatMap((c) => {
+        const kids = strip(c.children);
+        if (c.origin === 'auto') return kids;
+        c.children = kids;
+        return [c];
+      });
+    this.adv.chapters = strip(this.adv.chapters);
+    this.adv.entities = this.adv.entities.filter((e) => e.origin !== 'auto');
+    for (const e of this.adv.entities) e.chapters = e.chapters.filter((c) => !removed.has(c));
+    if (this.adv.session.current && removed.has(this.adv.session.current)) this.adv.session.current = undefined;
     if (this.selectedEntityId && !this.entityById.has(this.selectedEntityId)) this.selectedEntityId = null;
-    this.redetect();
-    return r;
   }
 
   // ------------------------------------------------------------ choices
@@ -405,20 +434,59 @@ class AppState {
 
   // ------------------------------------------------------------ hover cards
 
-  #hoverTimer: ReturnType<typeof setTimeout> | undefined;
+  #openTimer: ReturnType<typeof setTimeout> | undefined;
+  #pruneTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Opens a card for an entity link; a link inside a card opens a card on top of it (the parent stays). */
   showHover(entityId: string, el: Element) {
-    clearTimeout(this.#hoverTimer);
-    const r = el.getBoundingClientRect();
-    this.#hoverTimer = setTimeout(() => {
-      this.hover = { entityId, rect: { left: r.left, top: r.top, bottom: r.bottom, right: r.right } };
+    this.#open({ kind: 'entity', id: entityId }, el);
+  }
+
+  showTermHover(termId: string, el: Element) {
+    this.#open({ kind: 'term', id: termId }, el);
+  }
+
+  #open(item: HoverItem, el: Element) {
+    clearTimeout(this.#openTimer);
+    clearTimeout(this.#pruneTimer);
+    const host = el.closest<HTMLElement>('[data-hover-level]');
+    const level = host ? Number(host.dataset.hoverLevel) + 1 : 0;
+    this.#openTimer = setTimeout(() => {
+      const r = el.getBoundingClientRect();
+      const cur = this.hovers[level];
+      if (cur && cur.item.kind === item.kind && cur.item.id === item.id && cur.anchor === el) {
+        this.hovers = this.hovers.slice(0, level + 1);
+        return;
+      }
+      this.hovers = [
+        ...this.hovers.slice(0, level),
+        { item, anchor: el, rect: { left: r.left, top: r.top, bottom: r.bottom, right: r.right } },
+      ];
     }, 220);
   }
+
   keepHover() {
-    clearTimeout(this.#hoverTimer);
+    clearTimeout(this.#pruneTimer);
   }
+
+  /** The pointer left a link or card: after a moment, close the cards above the one it is now in. */
   hideHover() {
-    clearTimeout(this.#hoverTimer);
-    this.#hoverTimer = setTimeout(() => (this.hover = null), 250);
+    clearTimeout(this.#openTimer);
+    clearTimeout(this.#pruneTimer);
+    this.#pruneTimer = setTimeout(() => {
+      let keep = -1;
+      this.hovers.forEach((h, i) => {
+        const card = document.querySelector(`[data-hover-level="${i}"]`);
+        if (card?.matches(':hover') || h.anchor.matches(':hover')) keep = i;
+      });
+      if (keep < this.hovers.length - 1) this.hovers = this.hovers.slice(0, keep + 1);
+    }, 300);
+  }
+
+  closeHovers() {
+    clearTimeout(this.#openTimer);
+    clearTimeout(this.#pruneTimer);
+    if (this.hovers.length) this.hovers = [];
   }
 }
 

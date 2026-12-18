@@ -28,7 +28,7 @@
   const preview = $derived(
     (app.previewAnchors ?? []).flatMap((a) => (a.kind === 'pdf' && a.page === pageNo ? a.rects : [])),
   );
-  const layout = $derived(app.showLayout ? app.layouts[pageNo] : undefined);
+  const termLinks = $derived(app.termLinksByPage[pageNo] ?? []);
   const ocr = $derived(app.ocr[pageNo]);
   const scanned = $derived(app.scannedPages.has(pageNo));
 
@@ -161,7 +161,7 @@
       <div
         class="ov"
         class:sel={o.e.id === app.selectedEntityId}
-        class:hov={o.e.id === app.hover?.entityId}
+        class:hov={o.e.id === app.hoverEntityId}
         style:left="{r.x * 100}%"
         style:top="{r.y * 100}%"
         style:width="{r.w * 100}%"
@@ -183,27 +183,25 @@
   {#each preview as r, j (j)}
     <div class="prev" style:left="{r.x * 100}%" style:top="{r.y * 100}%" style:width="{r.w * 100}%" style:height="{r.h * 100}%"></div>
   {/each}
-  {#if layout}
-    <div class="lay">
-      {#each layout.columns as [a, b], i (i)}
-        <div class="lcol" style:left="{a * 100}%" style:width="{(b - a) * 100}%"><span>col {i + 1}</span></div>
-      {/each}
-      {#each layout.lines as l, i (i)}
-        <div
-          class="lline"
-          class:span={l.spanning}
-          class:head={l.heading}
-          style:left="{l.box.x * 100}%"
-          style:top="{l.box.y * 100}%"
-          style:width="{l.box.w * 100}%"
-          style:height="{l.box.h * 100}%"
-          title={`#${i + 1}${l.heading ? ' heading' : ''}${l.spanning ? ' spanning' : ''} · col ${l.col + 1} · zone ${l.zone}`}
-        >
-          <span class="lno">{i + 1}</span>
-        </div>
-      {/each}
-    </div>
-  {/if}
+  {#each termLinks as l, i (i)}
+    {#each l.rects as r, j (j)}
+      <!-- svelte-ignore a11y_click_events_have_key_events -->
+      <span
+        class="tlink"
+        class:def={l.def}
+        role="link"
+        tabindex="-1"
+        data-term={l.id}
+        style:left="{r.x * 100}%"
+        style:top="{r.y * 100}%"
+        style:width="{r.w * 100}%"
+        style:height="{r.h * 100}%"
+        onmouseenter={(ev) => app.showTermHover(l.id, ev.currentTarget)}
+        onmouseleave={() => app.hideHover()}
+        onclick={() => !l.def && app.goToTerm(l.id)}
+      ></span>
+    {/each}
+  {/each}
   <div class="pno">{pageNo}</div>
 </div>
 
@@ -291,48 +289,6 @@
     background: rgb(30 155 255 / 0.15);
     pointer-events: none;
     z-index: 6;
-  }
-  .lay {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    z-index: 4;
-  }
-  .lcol {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    background: rgb(0 200 120 / 0.06);
-    border-left: 1px dashed rgb(0 160 100 / 0.8);
-    border-right: 1px dashed rgb(0 160 100 / 0.8);
-  }
-  .lcol span {
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    font-size: 0.65rem;
-    color: rgb(0 120 80);
-  }
-  .lline {
-    position: absolute;
-    outline: 1px solid rgb(0 120 255 / 0.45);
-    pointer-events: auto;
-  }
-  .lline.span {
-    outline-color: rgb(200 0 200 / 0.8);
-  }
-  .lline.head {
-    outline: 2px solid rgb(255 140 0);
-    background: rgb(255 140 0 / 0.12);
-  }
-  .lno {
-    position: absolute;
-    right: 100%;
-    top: 0;
-    font-size: 0.55rem;
-    line-height: 1;
-    color: rgb(0 90 200);
-    padding-right: 1px;
   }
   .pno {
     position: absolute;

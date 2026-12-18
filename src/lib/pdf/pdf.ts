@@ -48,7 +48,8 @@ export function unionRect(rects: Rect[]): Rect {
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
-/** Draws the anchored region (padded) of a PDF page into `target`, at most maxW CSS px wide. */
+/** Draws the anchored region (padded) of a PDF page into `target`, at most maxW CSS px wide.
+ *  Returns the drawn region as page fractions (to position overlays on the crop). */
 export async function drawRegion(
   doc: PDFDocumentProxy,
   pageNo: number,
@@ -56,7 +57,7 @@ export async function drawRegion(
   target: HTMLCanvasElement,
   maxW = 360,
   maxH = 260,
-) {
+): Promise<Rect> {
   const src = await renderPageCanvas(doc, pageNo);
   const pad = 0.015;
   const u = rects.length ? unionRect(rects) : { x: 0, y: 0, w: 1, h: 1 };
@@ -72,6 +73,7 @@ export async function drawRegion(
   target.style.height = `${Math.round(h * k)}px`;
   const ctx = target.getContext('2d')!;
   ctx.drawImage(src, x, y, w, h, 0, 0, target.width, target.height);
+  return { x: x / src.width, y: y / src.height, w: w / src.width, h: h / src.height };
 }
 
 // ------------------------------------------------------------ outline -> chapters

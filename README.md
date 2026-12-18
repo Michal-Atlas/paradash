@@ -6,11 +6,12 @@ A GM dashboard for running **Paranoia** (and other TTRPG) adventures, in the bro
 - **Entities** are characters, quotes, items, places, events and other things. Each has aliases, a Paranoia clearance, chapters, a pin, GM notes, and links back to its source passages.
 - Every mention of an entity's name or alias is **auto-linked**: in the source text, in the PDF text layer, and in other entities' text. Hover a link to see a preview card, which includes a crop of the PDF region.
 - **Scanned PDFs.** Use the **▭ Box** tool (or Alt+drag) to draw a rectangle around a passage and turn it into an entity or a chapter location. **👁 OCR** reads the text inside the box. **OCR scanned pages** runs OCR (Tesseract.js, self-hosted, works offline) on every page without embedded text. This adds an invisible text layer, so names are auto-linked and text can be selected on scans too. OCR results are cached in the browser. Hovering an entity highlights its boxes on the page.
-- **Analyze** (tab). Give the page where the adventure starts and Paradash reads the whole PDF, running OCR on scanned pages. It works out the column layout and suggests:
-  - **locations**: the large headings (untick those that aren't places). They become subchapters under the chapter that starts on or before their page.
-  - **characters** named like `Name-R-ABC-1`, also found when later written as just `Name-R`. Each comes with its clearance, aliases, a proposed description (the paragraph that introduces it), and the locations whose text mentions it, so it comes into play there.
+- **Links** (tab): automatic links without any setup. **Find links** reads the pages, running OCR on scans. It then picks out the words the book emphasises:
+  - **large headings**;
+  - **bold** words, measured from stroke thickness in the scan;
+  - `Name-R-ABC-1` names, which are also linked by their `Name-R` form.
 
-  Review the list (hovering a row outlines its text on the page), edit names, untick what's wrong, and **Accept**. Re-running updates what already exists. **Remove auto-detected items** undoes it all. If detection misses things on your scan, use **show layout on pages** (columns, reading order, headings) and adjust the column count or heading size.
+  Every other place the same words appear gets a blue link. Hover one to see the block of text around the emphasised occurrence. That preview has live links too, and hovering one opens a further card on top. Click a link to jump there. Switch off wrong terms with ✕. If ordinary words come out as bold, or bold names are missed, adjust the bold threshold. If headings are missed, adjust the heading threshold.
 - Links on PDF pages (embedded text or OCR) are drawn as a coloured underline in the entity type's colour. Click one to open the entity; hover it for a preview card.
 - **Chapters and subchapters.** Select a heading (or draw a box) and choose **Chapter location…** to tie a chapter to its place in the document. Double-click a chapter to jump there. The Play tab shows the chapter's own text.
 - **Entities in chapters.** Entities come into play with the chapters they're assigned to. Pinned entities are always shown. A PDF's outline can be imported as the chapter tree.
@@ -24,7 +25,7 @@ A GM dashboard for running **Paranoia** (and other TTRPG) adventures, in the bro
   <source kind="pdf" name="adventure.pdf" sha256="…"/>   <!-- or kind="text">…text…</source> -->
   <chapters>
     <chapter id="act2" title="Act 2" page="12">
-      <chapter id="food-vat-7" title="Food Vat 7" page="13" origin="auto"/>  <!-- origin="auto": made by Analyze -->
+      <chapter id="act2a" title="Sub-chapter"/>
     </chapter>
   </chapters>
   <choices>
@@ -42,7 +43,7 @@ A GM dashboard for running **Paranoia** (and other TTRPG) adventures, in the bro
       <notes>GM notes</notes>
     </entity>
   </entities>
-  <analysis start="3" columns="auto" heading-factor="1.3" bare-names="false"/>
+  <analysis start="3" heading-factor="1.25" bold-factor="1.45"><ignore>gm notes</ignore></analysis>
   <session current="act6"><record choice="helped_randalf" value="no"/></session>
 </adventure>
 ```
