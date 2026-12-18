@@ -3,7 +3,9 @@ import { activeVariants, flattenChapters, inPlay } from '../model/conditions';
 import { emptyAdventure, newEntity, type Adventure, type Anchor, type Chapter, type Entity } from '../model/types';
 import { parseAdventure, serializeAdventure } from '../model/xml';
 import { openPdf, outlineToChapters, slugify, type PDFDocumentProxy } from '../pdf/pdf';
-import { loadPdf, loadSavedXml, savePdf, saveXml, sha256Hex } from './persist';
+import { loadOcr, loadPdf, loadSavedXml, saveOcr, savePdf, saveXml, sha256Hex } from './persist';
+import { ocrPage, ocrRegion, type OcrPage } from '../pdf/ocr';
+import type { Rect } from '../model/types';
 
 export type Tab = 'play' | 'entities' | 'choices' | 'xml';
 
@@ -38,6 +40,13 @@ class AppState {
   chapterById = $derived(new Map(this.flatChapters.map((f) => [f.chapter.id, f.chapter])));
   inPlayEntities = $derived(this.adv.entities.filter((e) => inPlay(e, this.adv)));
 
+  /** OCR results for the loaded PDF, by 1-based page number. */
+  ocr = $state.raw<Record<number, OcrPage>>({});
+  /** Progress of a whole-document OCR run. */
+  ocrJob = $state<{ done: number; total: number; page?: number } | null>(null);
+  /** Pages known to have no embedded text (scans). */
+  scannedPages = $state.raw<Set<number>>(new Set());
+
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
@@ -71,16 +80,24 @@ class AppState {
     const adv = parseAdventure(xml);
     this.adv = adv;
     this.selectedEntityId = null;
-    this.pdf = null;
+    this.setPdf(null);
     if (adv.source.kind === 'pdf' && adv.source.sha256) {
       const bytes = await loadPdf(adv.source.sha256);
-      if (bytes) this.pdf = await openPdf(bytes);
+      if (bytes) await this.setPdf(await openPdf(bytes), adv.source.sha256);
     }
+  }
+
+  async setPdf(doc: PDFDocumentProxy | null, sha?: string) {
+    this.cancelOcr();
+    this.pdf = doc;
+    this.ocr = {};
+    this.scannedPages = new Set();
+    if (doc && sha) this.ocr = (await loadOcr<OcrPage>(sha)) ?? {};
   }
 
   newAdventure() {
     this.adv = emptyAdventure();
-    this.pdf = null;
+    this.setPdf(null);
     this.selectedEntityId = null;
   }
 
@@ -98,7 +115,7 @@ class AppState {
       this.error = `Note: this PDF differs from the one the adventure was made with (${src.name}). Anchors may be off.`;
     }
     this.adv.source = { kind: 'pdf', name: file.name, sha256: sha };
-    this.pdf = doc;
+    await this.setPdf(doc, sha);
     if (this.adv.title === 'Untitled adventure') this.adv.title = file.name.replace(/\.pdf$/i, '');
     if (!this.adv.chapters.length) {
       const chapters = await outlineToChapters(doc, new Set());
@@ -114,7 +131,7 @@ class AppState {
 
   setText(text: string, name = 'pasted text') {
     this.adv.source = { kind: 'text', name, text };
-    this.pdf = null;
+    this.setPdf(null);
   }
 
   // ------------------------------------------------------------ entities
@@ -153,7 +170,7 @@ class AppState {
   // ------------------------------------------------------------ chapters
 
   addChapter(title: string, parentId?: string, page?: number): Chapter {
-    const ch: Chapter = { id: uniqueId(slugify(title), this.chapterById.keys()), title, children: [] };
+    const ch: Chapter = { id: uniqueId(slugify(title), this.chapterById.keys()), title, anchors: [], children: [] };
     if (page) ch.page = page;
     const parent = parentId ? this.chapterById.get(parentId) : undefined;
     (parent ? parent.children : this.adv.chapters).push(ch);
@@ -182,8 +199,77 @@ class AppState {
 
   setCurrent(id: string | undefined) {
     this.adv.session.current = id;
-    const ch = id ? this.chapterById.get(id) : undefined;
-    if (ch?.page && this.adv.source.kind === 'pdf') this.goTo({ kind: 'pdf', page: ch.page, rects: [] });
+  }
+
+  /** Scrolls the source to where a chapter is (its first anchor, else its start page). */
+  goToChapter(id: string) {
+    const ch = this.chapterById.get(id);
+    if (!ch) return;
+    const a = ch.anchors[0];
+    if (a) this.goTo(a);
+    else if (ch.page && this.adv.source.kind === 'pdf') this.goTo({ kind: 'pdf', page: ch.page, rects: [] });
+  }
+
+  // ------------------------------------------------------------ OCR
+
+  markScanned(page: number, scanned: boolean) {
+    if (this.scannedPages.has(page) === scanned) return;
+    const s = new Set(this.scannedPages);
+    if (scanned) s.add(page);
+    else s.delete(page);
+    this.scannedPages = s;
+  }
+
+  async #storeOcr(page: number, result: OcrPage) {
+    this.ocr = { ...this.ocr, [page]: result };
+    const sha = this.adv.source.sha256;
+    if (sha) await saveOcr(sha, $state.snapshot(this.ocr));
+  }
+
+  async ocrOnePage(page: number) {
+    if (!this.pdf) return;
+    await this.#storeOcr(page, await ocrPage(this.pdf, page));
+  }
+
+  readBox(page: number, r: Rect): Promise<string> {
+    if (!this.pdf) return Promise.resolve('');
+    return ocrRegion(this.pdf, page, r);
+  }
+
+  #ocrRun = 0;
+
+  /** OCRs every page that has no embedded text and no OCR result yet. */
+  async ocrAll() {
+    const doc = this.pdf;
+    if (!doc || this.ocrJob) return;
+    const run = ++this.#ocrRun;
+    const live = () => run === this.#ocrRun && this.pdf === doc;
+    this.ocrJob = { done: 0, total: doc.numPages };
+    try {
+      for (let p = 1; p <= doc.numPages; p++) {
+        if (!live()) return;
+        this.ocrJob = { done: p - 1, total: doc.numPages, page: p };
+        if (!this.ocr[p]) {
+          const tc = await (await doc.getPage(p)).getTextContent();
+          const hasText = tc.items.some((i) => 'str' in i && i.str.trim());
+          this.markScanned(p, !hasText);
+          if (!hasText) {
+            const res = await ocrPage(doc, p);
+            if (!live()) return;
+            await this.#storeOcr(p, res);
+          }
+        }
+      }
+    } catch (e) {
+      if (live()) this.error = `OCR failed: ${e}`;
+    } finally {
+      if (run === this.#ocrRun) this.ocrJob = null;
+    }
+  }
+
+  cancelOcr() {
+    this.#ocrRun++;
+    this.ocrJob = null;
   }
 
   // ------------------------------------------------------------ choices

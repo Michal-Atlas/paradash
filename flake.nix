@@ -34,7 +34,7 @@
             ];
           };
           nodejs = pkgs.nodejs_22;
-          npmDepsHash = "sha256-RIzKjcI3+di10YkGQwEsAWvrvCWaJYK7p5R6HQUtEpY=";
+          npmDepsHash = "sha256-+Bb/hYR0QuWJNtn49z6fTbF1LV+DhmH6eHCCSiky2Pc=";
           # Base path the site is served under (GitHub Pages project site).
           env.PARADASH_BASE = "/paradash/";
           doCheck = true;

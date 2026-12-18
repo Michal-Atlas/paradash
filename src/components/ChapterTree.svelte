@@ -35,7 +35,9 @@
     <button class="icon" class:on={editing} title="Edit chapters" onclick={() => (editing = !editing)}>✎</button>
   </header>
   {#if !app.adv.chapters.length}
-    <p class="hint">No chapters yet. Add one below, select a heading in the source and pick “New chapter here”, or import the PDF outline.</p>
+    <p class="hint">No chapters yet. Add one below, select a heading (or draw a box) in the source and pick “Chapter location…”, or import the PDF outline.</p>
+  {:else}
+    <p class="hint small">Double-click a chapter to jump to it. Select text or draw a box and pick “Chapter location…” to tie a chapter to the document.</p>
   {/if}
   <ul>
     {#each app.flatChapters as f (f.chapter.id)}
@@ -47,10 +49,19 @@
           <button class="icon" title="Move up" onclick={() => app.moveChapter(c.id, -1)}>↑</button>
           <button class="icon" title="Move down" onclick={() => app.moveChapter(c.id, 1)}>↓</button>
           <button class="icon" title="Add subchapter" onclick={() => add(c.id)}>＋</button>
+          {#if c.anchors.length}
+            <button class="icon" title="Forget this chapter's location{c.anchors.length > 1 ? 's' : ''} in the document" onclick={() => (c.anchors = [])}>⌖✕</button>
+          {/if}
           <button class="icon danger" title="Delete" onclick={() => confirm(`Delete chapter “${c.title}” and its subchapters?`) && app.removeChapter(c.id)}>✕</button>
         {:else}
-          <button class="ch" onclick={() => app.setCurrent(c.id === app.adv.session.current ? undefined : c.id)}>
+          <button
+            class="ch"
+            title="Click: make current · Double-click: show in document"
+            onclick={() => app.setCurrent(c.id)}
+            ondblclick={() => (app.setCurrent(c.id), app.goToChapter(c.id))}
+          >
             <span class="t">{c.title}</span>
+            {#if c.anchors.length}<span class="loc" title="Has a location in the document">⌖</span>{/if}
             {#if counts.get(c.id)}<span class="n">{counts.get(c.id)}</span>{/if}
             {#if c.page}<span class="p">p{c.page}</span>{/if}
           </button>
@@ -112,6 +123,10 @@
   .t {
     flex: 1;
   }
+  .loc {
+    color: rgb(90 150 255);
+    font-size: 0.8em;
+  }
   .n,
   .p {
     font-size: 0.75em;
@@ -127,6 +142,10 @@
   .hint {
     color: var(--muted);
     font-size: 0.85em;
+  }
+  .hint.small {
+    font-size: 0.72em;
+    margin: 0 0 0.3rem;
   }
   form {
     display: flex;

@@ -16,7 +16,7 @@ export async function openPdf(bytes: ArrayBuffer): Promise<PDFDocumentProxy> {
 const PREVIEW_SCALE = 2;
 const pageCanvases = new WeakMap<PDFDocumentProxy, Map<number, Promise<HTMLCanvasElement>>>();
 
-function renderPageCanvas(doc: PDFDocumentProxy, pageNo: number): Promise<HTMLCanvasElement> {
+export function renderPageCanvas(doc: PDFDocumentProxy, pageNo: number): Promise<HTMLCanvasElement> {
   let m = pageCanvases.get(doc);
   if (!m) pageCanvases.set(doc, (m = new Map()));
   let p = m.get(pageNo);
@@ -113,6 +113,7 @@ export async function outlineToChapters(doc: PDFDocumentProxy, taken: Set<string
           id: uniq(slugify(it.title)),
           title: it.title,
           ...(page ? { page } : {}),
+          anchors: [],
           children: await conv(it.items ?? []),
         };
       }),

@@ -5,7 +5,9 @@ A GM dashboard for running **Paranoia** (and other TTRPG) adventures, in the bro
 - Load an adventure as a **PDF** or **pasted text**. Select a passage, then choose **New entity**, **Add to description of…**, **Alias of…** or **New chapter here**.
 - **Entities** are characters, quotes, items, places, events and other things. Each has aliases, a Paranoia clearance, chapters, a pin, GM notes, and links back to its source passages.
 - Every mention of an entity's name or alias is **auto-linked**: in the source text, in the PDF text layer, and in other entities' text. Hover a link to see a preview card, which includes a crop of the PDF region.
-- **Chapters and subchapters.** Entities come into play with the chapters they're assigned to. Pinned entities are always shown. A PDF's outline can be imported as the chapter tree.
+- **Scanned PDFs.** Use the **▭ Box** tool (or Alt+drag) to draw a rectangle around a passage and turn it into an entity or a chapter location. **👁 OCR** reads the text inside the box. **OCR scanned pages** runs OCR (Tesseract.js, self-hosted, works offline) on every page without embedded text. This adds an invisible text layer, so names are auto-linked and text can be selected on scans too. OCR results are cached in the browser. Hovering an entity highlights its boxes on the page.
+- **Chapters and subchapters.** Select a heading (or draw a box) and choose **Chapter location…** to tie a chapter to its place in the document. Double-click a chapter to jump there. The Play tab shows the chapter's own text.
+- **Entities in chapters.** Entities come into play with the chapters they're assigned to. Pinned entities are always shown. A PDF's outline can be imported as the chapter tree.
 - **Player choices.** A chapter can ask a question such as "Did the party help Randalf?". Record the answer during play. Entities can carry conditional text (`<when>` blocks) that appears once the answer is recorded, optionally only in later chapters.
 - Your work autosaves to the browser (IndexedDB, which also keeps the PDF). Use **Export** to download a `.paradash.xml` file and **Open** to load one. You can also edit the XML directly in the XML tab.
 
@@ -30,6 +32,7 @@ A GM dashboard for running **Paranoia** (and other TTRPG) adventures, in the bro
       <description>…</description>
       <when choice="helped_randalf" is="no" chapters="act6">Randalf is evil because…</when>
       <anchor page="12" rects="x,y,w,h;…"/>   <!-- PDF region as page fractions; or start/end char offsets -->
+      <!-- chapters can have <anchor> children too -->
       <notes>GM notes</notes>
     </entity>
   </entities>

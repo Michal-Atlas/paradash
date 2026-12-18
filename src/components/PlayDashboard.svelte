@@ -3,6 +3,7 @@
   import { ENTITY_TYPES } from '../lib/model/types';
   import EntityCard from './EntityCard.svelte';
   import ChoicesPanel from './ChoicesPanel.svelte';
+  import AnchorPreview from './AnchorPreview.svelte';
 
   const cur = $derived(app.adv.session.current ? app.chapterById.get(app.adv.session.current) : undefined);
   const pinned = $derived(app.adv.entities.filter((e) => e.pinned));
@@ -22,7 +23,18 @@
 </script>
 
 <div class="dash">
-  <h2>{cur ? cur.title : 'No chapter selected'}</h2>
+  <header>
+    <h2>{cur ? cur.title : 'No chapter selected'}</h2>
+    {#if cur && (cur.anchors.length || cur.page)}
+      <button class="icon" title="Show in document" onclick={() => app.goToChapter(cur.id)}>⤴</button>
+    {/if}
+  </header>
+  {#if cur?.anchors.length}
+    <details class="chsrc" open>
+      <summary>Chapter text</summary>
+      {#each cur.anchors as a, i (i)}<AnchorPreview anchor={a} maxW={460} maxH={360} />{/each}
+    </details>
+  {/if}
   <ChoicesPanel />
   {#if pinned.length}
     <section>
@@ -42,8 +54,22 @@
 </div>
 
 <style>
+  header {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
   .dash h2 {
     margin: 0 0 0.3rem;
+    flex: 1;
+  }
+  .chsrc {
+    margin-bottom: 0.4rem;
+  }
+  .chsrc summary {
+    color: var(--muted);
+    font-size: 0.8rem;
+    cursor: pointer;
   }
   .n {
     color: var(--muted);

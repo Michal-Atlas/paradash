@@ -10,15 +10,21 @@
   let draft = $state('');
   const text = $derived(app.adv.source.text ?? '');
 
-  type Piece = { text: string; entityId?: string; anchorOf?: string; anchorStart?: boolean };
+  type Piece = { text: string; entityId?: string; anchorOf?: string; anchorStart?: boolean; label?: string; chapter?: boolean };
 
   /** linkified segments, further split at entity-anchor boundaries so anchored passages can be shaded */
   const pieces = $derived.by((): Piece[] => {
-    const ranges: { start: number; end: number; id: string }[] = [];
+    const ranges: { start: number; end: number; id: string; label: string; chapter?: boolean }[] = [];
     for (const e of app.adv.entities)
-      for (const a of e.anchors) if (a.kind === 'text' && a.end > a.start) ranges.push({ start: a.start, end: a.end, id: e.id });
+      for (const a of e.anchors)
+        if (a.kind === 'text' && a.end > a.start) ranges.push({ start: a.start, end: a.end, id: e.id, label: '▸ ' + e.name });
+    for (const { chapter: c } of app.flatChapters)
+      for (const a of c.anchors)
+        if (a.kind === 'text' && a.end > a.start)
+          ranges.push({ start: a.start, end: a.end, id: c.id, label: '§ ' + c.title, chapter: true });
     ranges.sort((a, b) => a.start - b.start);
-    const owner = (pos: number) => ranges.find((r) => r.start <= pos && pos < r.end);
+    // innermost (latest-starting) range wins, so entity passages show inside chapter passages
+    const owner = (pos: number) => ranges.findLast((r) => r.start <= pos && pos < r.end);
     const cuts = new Set<number>(ranges.flatMap((r) => [r.start, r.end]));
     const out: Piece[] = [];
     let pos = 0;
@@ -28,7 +34,14 @@
       const inner = [...cuts].filter((c) => c > pos && c < end).sort((a, b) => a - b);
       for (const c of [...inner, end]) {
         const o = owner(s);
-        out.push({ text: text.slice(s, c), entityId: seg.entityId, anchorOf: o?.id, anchorStart: o?.start === s });
+        out.push({
+          text: text.slice(s, c),
+          entityId: seg.entityId,
+          anchorOf: o?.id,
+          anchorStart: o?.start === s,
+          label: o?.label,
+          chapter: o?.chapter,
+        });
         s = c;
       }
       pos = end;
@@ -95,8 +108,9 @@
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <article class="source" bind:this={root} {onmouseup}>{#each pieces as p, i (i)}{#if p.anchorOf}<mark
           class="anchored"
-          class:sel={p.anchorOf === app.selectedEntityId}
-          data-label={p.anchorStart ? '▸ ' + (app.entity(p.anchorOf)?.name ?? '') : undefined}
+          class:chap={p.chapter}
+          class:sel={!p.chapter && (p.anchorOf === app.selectedEntityId || p.anchorOf === app.hover?.entityId)}
+          data-label={p.anchorStart ? p.label : undefined}
           >{#if p.entityId}<EntityLink id={p.entityId}>{p.text}</EntityLink>{:else}{p.text}{/if}</mark
         >{:else if p.entityId}<EntityLink id={p.entityId}>{p.text}</EntityLink>{:else}{p.text}{/if}{/each}</article>
 {/if}
@@ -128,6 +142,12 @@
   }
   mark.anchored.sel {
     background: var(--anchor-sel-bg);
+  }
+  mark.anchored.chap {
+    background: rgb(90 150 255 / 0.1);
+  }
+  mark.chap[data-label]::before {
+    color: rgb(90 150 255);
   }
   mark[data-label]::before {
     content: attr(data-label);
