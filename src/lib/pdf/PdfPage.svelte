@@ -12,8 +12,40 @@
     width,
     height,
     visible,
-  }: { doc: PDFDocumentProxy; pageNo: number; scale: number; width: number; height: number; visible: boolean } =
-    $props();
+    draft = null,
+  }: {
+    doc: PDFDocumentProxy;
+    pageNo: number;
+    scale: number;
+    width: number;
+    height: number;
+    visible: boolean;
+    draft?: Rect | null;
+  } = $props();
+
+  let ocrDiv = $state<HTMLDivElement>();
+  const ocr = $derived(app.ocr[pageNo]);
+  const scanned = $derived(app.scannedPages.has(pageNo));
+
+  /** Stretch an OCR word span horizontally so its (invisible) text covers the word in the scan. */
+  function fit(el: HTMLElement, w: { w: number; h: number; width: number; height: number }) {
+    const apply = (w: { w: number; h: number; width: number; height: number }) => {
+      el.style.fontSize = `${w.h * w.height * 0.9}px`;
+      el.style.transform = '';
+      const natural = el.offsetWidth;
+      if (natural > 0) el.style.transform = `scaleX(${(w.w * w.width) / natural})`;
+    };
+    apply(w);
+    return { update: apply };
+  }
+
+  $effect(() => {
+    // re-highlight mentions in the OCR layer whenever words or names change
+    ocr;
+    width;
+    const m = app.matcher;
+    if (ocrDiv) highlightMentions(Array.from(ocrDiv.querySelectorAll<HTMLElement>('span.ow')), m);
+  });
 
   let canvas = $state<HTMLCanvasElement>();
   let textDiv = $state<HTMLDivElement>();
@@ -41,6 +73,7 @@
       if (cancelled) return;
       renderedScale = scale;
       textDivs = tl.textDivs;
+      app.markScanned(pageNo, !tl.textDivs.some((d) => d.textContent?.trim()));
     })().catch((e) => {
       if (!String(e).includes('Rendering cancelled')) console.warn('page render failed', pageNo, e);
     });
@@ -61,6 +94,14 @@
     if (textDivs.length) highlightMentions(textDivs, app.matcher);
   });
 
+  const chapterOverlays = $derived(
+    app.flatChapters.flatMap(({ chapter: c }) =>
+      c.anchors
+        .filter((a): a is { kind: 'pdf'; page: number; rects: Rect[] } => a.kind === 'pdf' && a.page === pageNo && a.rects.length > 0)
+        .map((a) => ({ c, rects: a.rects, box: unionRect(a.rects) })),
+    ),
+  );
+
   const overlays = $derived(
     app.adv.entities.flatMap((e) =>
       e.anchors
@@ -80,11 +121,42 @@
 >
   <canvas bind:this={canvas} style:width="{width}px" style:height="{height}px"></canvas>
   <div class="textLayer" bind:this={textDiv}></div>
+  {#if ocr && scanned}
+    <div class="textLayer ocrLayer" bind:this={ocrDiv}>
+      {#each ocr.lines as line, li (li)}{#each line as w, wi (wi)}<span
+            class="ow"
+            style:left="{w.x * 100}%"
+            style:top="{w.y * 100}%"
+            use:fit={{ w: w.w, h: w.h, width, height }}>{w.t}</span
+          >{' '}{/each}<br />{/each}
+    </div>
+  {/if}
+  {#each chapterOverlays as o, i (i)}
+    {#each o.rects as r, j (j)}
+      <div
+        class="cov"
+        class:cur={o.c.id === app.adv.session.current}
+        style:left="{r.x * 100}%"
+        style:top="{r.y * 100}%"
+        style:width="{r.w * 100}%"
+        style:height="{r.h * 100}%"
+      ></div>
+    {/each}
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="covtag" style:top="{o.box.y * 100}%" title="Chapter (click to make current)" onclick={() => app.setCurrent(o.c.id)}>
+      § {o.c.title}
+    </div>
+  {/each}
+  {#if draft}
+    <div class="draft" style:left="{draft.x * 100}%" style:top="{draft.y * 100}%" style:width="{draft.w * 100}%" style:height="{draft.h * 100}%"></div>
+  {/if}
   {#each overlays as o, i (i)}
     {#each o.rects as r, j (j)}
       <div
         class="ov"
         class:sel={o.e.id === app.selectedEntityId}
+        class:hov={o.e.id === app.hover?.entityId}
         style:left="{r.x * 100}%"
         style:top="{r.y * 100}%"
         style:width="{r.w * 100}%"
@@ -126,6 +198,47 @@
   }
   .ov.sel {
     background: var(--anchor-sel-bg-pdf);
+  }
+  .ov.hov {
+    background: var(--anchor-hov-bg-pdf);
+    outline: 2px solid var(--accent);
+    mix-blend-mode: normal;
+  }
+  .cov {
+    position: absolute;
+    border: 2px dashed rgb(90 150 255 / 0.7);
+    pointer-events: none;
+    z-index: 2;
+  }
+  .cov.cur {
+    border-color: rgb(90 150 255);
+    background: rgb(90 150 255 / 0.06);
+  }
+  .covtag {
+    position: absolute;
+    left: 100%;
+    margin-left: 4px;
+    max-width: 9rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.72rem;
+    padding: 1px 5px;
+    border-radius: 0 3px 3px 0;
+    background: rgb(90 150 255);
+    color: #000;
+    cursor: pointer;
+    z-index: 3;
+  }
+  .draft {
+    position: absolute;
+    border: 2px solid var(--accent);
+    background: rgb(255 74 61 / 0.12);
+    pointer-events: none;
+    z-index: 5;
+  }
+  .ocrLayer {
+    z-index: 1;
   }
   .ovtag {
     position: absolute;

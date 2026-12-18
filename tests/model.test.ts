@@ -10,8 +10,14 @@ function sample(): Adventure {
   a.title = 'Test & "quotes"';
   a.source = { kind: 'text', name: 'x', text: 'Line one\n  <b>indented</b> & more' };
   a.chapters = [
-    { id: 'c2', title: 'Act 2', page: 3, children: [{ id: 'c2a', title: 'Briefing', children: [] }] },
-    { id: 'c6', title: 'Act 6', children: [] },
+    {
+      id: 'c2',
+      title: 'Act 2',
+      page: 3,
+      anchors: [{ kind: 'pdf', page: 3, rects: [{ x: 0.05, y: 0.1, w: 0.9, h: 0.4 }] }],
+      children: [{ id: 'c2a', title: 'Briefing', anchors: [], children: [] }],
+    },
+    { id: 'c6', title: 'Act 6', anchors: [{ kind: 'text', start: 0, end: 4 }], children: [] },
   ];
   a.choices = [
     { id: 'helped', chapter: 'c2', label: 'Did they help?', options: [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }] },

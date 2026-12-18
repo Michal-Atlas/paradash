@@ -12,9 +12,7 @@
 
   async function apply() {
     try {
-      const pdf = app.pdf;
       await app.loadXml(draft);
-      if (!app.pdf && pdf && app.adv.source.kind === 'pdf') app.pdf = pdf;
       err = '';
       dirty = false;
     } catch (e) {

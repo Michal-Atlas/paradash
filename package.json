@@ -22,7 +22,9 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
     "idb-keyval": "^6.3.0",
-    "pdfjs-dist": "^6.5.438"
+    "pdfjs-dist": "^6.5.438",
+    "tesseract.js": "^7.0.0"
   }
 }

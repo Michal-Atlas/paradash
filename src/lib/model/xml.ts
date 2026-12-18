@@ -37,6 +37,14 @@ function parseRects(s: string | null): Rect[] {
     .map(([x, y, w, h]) => ({ x, y, w, h }));
 }
 
+function parseAnchors(el: Element): Anchor[] {
+  return kids(el, 'anchor').map((a) =>
+    a.hasAttribute('page')
+      ? { kind: 'pdf', page: Number(a.getAttribute('page')), rects: parseRects(a.getAttribute('rects')) }
+      : { kind: 'text', start: Number(a.getAttribute('start')), end: Number(a.getAttribute('end')) },
+  );
+}
+
 function parseChapter(el: Element): Chapter {
   const id = el.getAttribute('id');
   if (!id) throw new AdventureParseError('<chapter> without id');
@@ -45,6 +53,7 @@ function parseChapter(el: Element): Chapter {
     id,
     title: el.getAttribute('title') ?? id,
     ...(page ? { page: Number(page) } : {}),
+    anchors: parseAnchors(el),
     children: kids(el, 'chapter').map(parseChapter),
   };
 }
@@ -69,11 +78,7 @@ function parseEntity(el: Element): Entity {
   if (!id || !name) throw new AdventureParseError('<entity> needs id and name');
   const type = (el.getAttribute('type') ?? 'other') as EntityType;
   const clearance = el.getAttribute('clearance') as Clearance | null;
-  const anchors: Anchor[] = kids(el, 'anchor').map((a) =>
-    a.hasAttribute('page')
-      ? { kind: 'pdf', page: Number(a.getAttribute('page')), rects: parseRects(a.getAttribute('rects')) }
-      : { kind: 'text', start: Number(a.getAttribute('start')), end: Number(a.getAttribute('end')) },
-  );
+  const anchors = parseAnchors(el);
   const variants: Variant[] = kids(el, 'when').map((w) => ({
     choice: w.getAttribute('choice') ?? '',
     is: w.getAttribute('is') ?? '',
@@ -154,10 +159,21 @@ function attrs(o: Record<string, string | number | boolean | null | undefined>):
 
 const fmt = (n: number) => String(Math.round(n * 10000) / 10000);
 
+function anchorXml(a: Anchor, ind: string): string {
+  return a.kind === 'pdf'
+    ? `${ind}<anchor${attrs({ page: a.page, rects: a.rects.map((r) => [r.x, r.y, r.w, r.h].map(fmt).join(',')).join(';') })}/>\n`
+    : `${ind}<anchor${attrs({ start: a.start, end: a.end })}/>\n`;
+}
+
 function chapterXml(c: Chapter, ind: string): string {
   const a = attrs({ id: c.id, title: c.title, page: c.page });
-  if (!c.children.length) return `${ind}<chapter${a}/>\n`;
-  return `${ind}<chapter${a}>\n${c.children.map((k) => chapterXml(k, ind + '  ')).join('')}${ind}</chapter>\n`;
+  if (!c.children.length && !c.anchors.length) return `${ind}<chapter${a}/>\n`;
+  return (
+    `${ind}<chapter${a}>\n` +
+    c.anchors.map((x) => anchorXml(x, ind + '  ')).join('') +
+    c.children.map((k) => chapterXml(k, ind + '  ')).join('') +
+    `${ind}</chapter>\n`
+  );
 }
 
 function entityXml(e: Entity): string {
@@ -174,12 +190,7 @@ function entityXml(e: Entity): string {
   if (e.description) out += `${ind}<description>${escText(e.description)}</description>\n`;
   for (const v of e.variants)
     out += `${ind}<when${attrs({ choice: v.choice, is: v.is, chapters: v.chapters.join(' ') })}>${escText(v.text)}</when>\n`;
-  for (const a of e.anchors) {
-    out +=
-      a.kind === 'pdf'
-        ? `${ind}<anchor${attrs({ page: a.page, rects: a.rects.map((r) => [r.x, r.y, r.w, r.h].map(fmt).join(',')).join(';') })}/>\n`
-        : `${ind}<anchor${attrs({ start: a.start, end: a.end })}/>\n`;
-  }
+  for (const a of e.anchors) out += anchorXml(a, ind);
   if (e.notes) out += `${ind}<notes>${escText(e.notes)}</notes>\n`;
   return out + '    </entity>\n';
 }

@@ -21,6 +21,8 @@ export interface Chapter {
   title: string;
   /** 1-based PDF page where the chapter starts, if known. */
   page?: number;
+  /** Where the chapter's text lives in the source (boxes on PDF pages or text ranges). */
+  anchors: Anchor[];
   children: Chapter[];
 }
 

@@ -35,3 +35,11 @@ export function downloadText(filename: string, text: string, mime = 'application
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+export async function saveOcr(sha256: string, pages: Record<number, unknown>): Promise<void> {
+  if (store) await set('ocr:' + sha256, pages, store);
+}
+
+export async function loadOcr<T>(sha256: string): Promise<Record<number, T> | undefined> {
+  return store ? get<Record<number, T>>('ocr:' + sha256, store) : undefined;
+}

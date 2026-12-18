@@ -16,6 +16,7 @@
   --anchor-sel-bg: rgb(255 197 61 / 0.25);
   --anchor-bg-pdf: rgb(255 200 190 / 0.55);
   --anchor-sel-bg-pdf: rgb(255 225 120 / 0.8);
+  --anchor-hov-bg-pdf: rgb(255 74 61 / 0.25);
   --pdf-bg: #0b0c10;
   --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
@@ -136,6 +137,16 @@ select:focus {
 .c-I { background: #5e35b1; color: #fff !important; }
 .c-V { background: #8e24aa; color: #fff !important; }
 .c-U { background: #fafafa; }
+
+/* OCR words: positioned by PdfPage, sized via inline font-size/transform */
+.textLayer.ocrLayer span.ow {
+  position: absolute;
+  white-space: pre;
+  color: transparent;
+  transform-origin: 0% 0%;
+  line-height: 1;
+  font-family: sans-serif;
+}
 
 /* pdf.js text layer (subset of pdf_viewer.css) */
 .textLayer {
