@@ -11,6 +11,8 @@ import {
   type EntityType,
   type Rect,
   type Variant,
+  type AnalysisSettings,
+  defaultAnalysis,
 } from './types';
 
 export class AdventureParseError extends Error {}
@@ -55,6 +57,7 @@ function parseChapter(el: Element): Chapter {
     ...(page ? { page: Number(page) } : {}),
     anchors: parseAnchors(el),
     children: kids(el, 'chapter').map(parseChapter),
+    ...(el.getAttribute('origin') === 'auto' ? { origin: 'auto' as const } : {}),
   };
 }
 
@@ -97,6 +100,20 @@ function parseEntity(el: Element): Entity {
     variants,
     anchors,
     notes: kid(el, 'notes')?.textContent ?? '',
+    ...(el.getAttribute('origin') === 'auto' ? { origin: 'auto' as const } : {}),
+  };
+}
+
+function parseAnalysis(el: Element): AnalysisSettings {
+  const d = defaultAnalysis();
+  const num = (n: string) => (el.hasAttribute(n) ? Number(el.getAttribute(n)) : undefined);
+  const cols = el.getAttribute('columns');
+  return {
+    start: num('start') ?? d.start,
+    ...(num('end') ? { end: num('end') } : {}),
+    columns: cols === '1' || cols === '2' || cols === '3' ? (Number(cols) as 1 | 2 | 3) : 'auto',
+    headingFactor: num('heading-factor') ?? d.headingFactor,
+    bareNames: el.getAttribute('bare-names') === 'true',
   };
 }
 
@@ -130,6 +147,9 @@ export function parseAdventure(xml: string): Adventure {
   if (choices) adv.choices = kids(choices, 'choice').map(parseChoice);
   const entities = kid(root, 'entities');
   if (entities) adv.entities = kids(entities, 'entity').map(parseEntity);
+
+  const analysis = kid(root, 'analysis');
+  if (analysis) adv.analysis = parseAnalysis(analysis);
 
   const session = kid(root, 'session');
   if (session) {
@@ -166,7 +186,7 @@ function anchorXml(a: Anchor, ind: string): string {
 }
 
 function chapterXml(c: Chapter, ind: string): string {
-  const a = attrs({ id: c.id, title: c.title, page: c.page });
+  const a = attrs({ id: c.id, title: c.title, page: c.page, origin: c.origin });
   if (!c.children.length && !c.anchors.length) return `${ind}<chapter${a}/>\n`;
   return (
     `${ind}<chapter${a}>\n` +
@@ -186,6 +206,7 @@ function entityXml(e: Entity): string {
     clearance: e.clearance,
     chapters: e.chapters.join(' '),
     pinned: e.pinned ? 'true' : undefined,
+    origin: e.origin,
   })}>\n`;
   if (e.description) out += `${ind}<description>${escText(e.description)}</description>\n`;
   for (const v of e.variants)
@@ -212,6 +233,16 @@ export function serializeAdventure(adv: Adventure): string {
   out += '  </choices>\n';
 
   out += '  <entities>\n' + adv.entities.map(entityXml).join('') + '  </entities>\n';
+
+  const an = adv.analysis;
+  if (an)
+    out += `  <analysis${attrs({
+      start: an.start,
+      end: an.end,
+      columns: an.columns,
+      'heading-factor': an.headingFactor,
+      'bare-names': an.bareNames ? 'true' : undefined,
+    })}/>\n`;
 
   out += `  <session${attrs({ current: adv.session.current })}>\n`;
   for (const [choice, value] of Object.entries(adv.session.records))

@@ -11,6 +11,7 @@
   import EntitiesPanel from './components/EntitiesPanel.svelte';
   import ChoicesEditor from './components/ChoicesEditor.svelte';
   import XmlPanel from './components/XmlPanel.svelte';
+  import AnalyzePanel from './components/AnalyzePanel.svelte';
   import HoverCard from './components/HoverCard.svelte';
   import SelectionPopover from './components/SelectionPopover.svelte';
 
@@ -56,6 +57,7 @@
     ['play', 'Play'],
     ['entities', 'Entities'],
     ['choices', 'Choices'],
+    ['analyze', 'Analyze'],
     ['xml', 'XML'],
   ];
 
@@ -120,6 +122,7 @@
       {#if app.tab === 'play'}<PlayDashboard />
       {:else if app.tab === 'entities'}<EntitiesPanel />
       {:else if app.tab === 'choices'}<ChoicesEditor />
+      {:else if app.tab === 'analyze'}<AnalyzePanel />
       {:else}<XmlPanel />{/if}
     </div>
   </aside>

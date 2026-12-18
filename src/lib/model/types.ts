@@ -24,6 +24,8 @@ export interface Chapter {
   /** Where the chapter's text lives in the source (boxes on PDF pages or text ranges). */
   anchors: Anchor[];
   children: Chapter[];
+  /** 'auto' when created by document analysis (so a re-run or "remove auto-detected" can manage it). */
+  origin?: 'auto';
 }
 
 export interface ChoiceOption {
@@ -60,6 +62,7 @@ export interface Entity {
   variants: Variant[];
   anchors: Anchor[];
   notes: string;
+  origin?: 'auto';
 }
 
 export interface Source {
@@ -68,6 +71,23 @@ export interface Source {
   sha256?: string;
   /** Pasted text (only when kind === 'text'). */
   text?: string;
+}
+
+/** Settings for automatic document analysis (see src/lib/analysis). */
+export interface AnalysisSettings {
+  /** first page of the adventure proper (1-based) */
+  start: number;
+  /** last page to analyse; undefined = last page */
+  end?: number;
+  columns: 'auto' | 1 | 2 | 3;
+  /** a line this many times taller than body text is a heading */
+  headingFactor: number;
+  /** also link a character's bare first name ("Randalf") */
+  bareNames: boolean;
+}
+
+export function defaultAnalysis(): AnalysisSettings {
+  return { start: 1, columns: 'auto', headingFactor: 1.25, bareNames: false };
 }
 
 export interface Session {
@@ -84,6 +104,7 @@ export interface Adventure {
   choices: Choice[];
   entities: Entity[];
   session: Session;
+  analysis?: AnalysisSettings;
 }
 
 export function emptyAdventure(): Adventure {
