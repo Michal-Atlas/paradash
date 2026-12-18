@@ -54,4 +54,4 @@ If you change `package-lock.json`, update `npmDepsHash` in `flake.nix`. The quic
 
 ## Deployment
 
-On every push to the default branch, `.github/workflows/pages.yml` builds the site with Nix and deploys it to GitHub Pages. It uses the Determinate Systems Nix installer and Magic Nix Cache. To turn deployment on, go to **Settings → Pages** in the repository and set **Source** to **GitHub Actions**.
+On every push to `master` (or `main`), `.github/workflows/pages.yml` builds the site with Nix and deploys it to GitHub Pages. It uses the Determinate Systems Nix installer and caches the Nix store with `nix-community/cache-nix-action`. To turn deployment on, go to **Settings → Pages** in the repository and set **Source** to **GitHub Actions**.
