@@ -109,7 +109,7 @@
   <article class="source" bind:this={root} {onmouseup}>{#each pieces as p, i (i)}{#if p.anchorOf}<mark
           class="anchored"
           class:chap={p.chapter}
-          class:sel={!p.chapter && (p.anchorOf === app.selectedEntityId || p.anchorOf === app.hover?.entityId)}
+          class:sel={!p.chapter && (p.anchorOf === app.selectedEntityId || p.anchorOf === app.hoverEntityId)}
           data-label={p.anchorStart ? p.label : undefined}
           >{#if p.entityId}<EntityLink id={p.entityId}>{p.text}</EntityLink>{:else}{p.text}{/if}</mark
         >{:else if p.entityId}<EntityLink id={p.entityId}>{p.text}</EntityLink>{:else}{p.text}{/if}{/each}</article>

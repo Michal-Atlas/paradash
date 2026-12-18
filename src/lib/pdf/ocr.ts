@@ -3,6 +3,7 @@ import { Util } from 'pdfjs-dist';
 import type { Rect } from '../model/types';
 import type { PDFDocumentProxy } from './pdf';
 import { renderPageCanvas, renderPageUncached } from './pdf';
+import { measureBoldness } from './bold';
 import { isJunkToken, type Line, type PageLines, type Word } from './lines';
 
 export type { PageLines as OcrPage, Word as OcrWord };
@@ -101,8 +102,20 @@ export function ocrPage(doc: PDFDocumentProxy, page: number): Promise<PageLines>
         para++;
       }
     });
+    measureBoldness(src, lines);
     src.width = src.height = 0;
     return { v: 2, lines: lines.filter((l) => l.words.length) };
+  });
+}
+
+/** Adds boldness to OCR results made before it was measured (no new OCR needed). */
+export function addBoldness(doc: PDFDocumentProxy, page: number, pl: PageLines): Promise<PageLines> {
+  return enqueue(async () => {
+    const src = await renderPageUncached(doc, page, OCR_SCALE);
+    const lines = pl.lines.map((l) => ({ ...l, words: l.words.map((w) => ({ ...w })) }));
+    measureBoldness(src, lines);
+    src.width = src.height = 0;
+    return { v: 2, lines };
   });
 }
 

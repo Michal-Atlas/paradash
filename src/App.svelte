@@ -11,8 +11,8 @@
   import EntitiesPanel from './components/EntitiesPanel.svelte';
   import ChoicesEditor from './components/ChoicesEditor.svelte';
   import XmlPanel from './components/XmlPanel.svelte';
-  import AnalyzePanel from './components/AnalyzePanel.svelte';
-  import HoverCard from './components/HoverCard.svelte';
+  import LinksPanel from './components/LinksPanel.svelte';
+  import HoverStack from './components/HoverStack.svelte';
   import SelectionPopover from './components/SelectionPopover.svelte';
 
   let pending = $state<PendingSelection | null>(null);
@@ -57,7 +57,7 @@
     ['play', 'Play'],
     ['entities', 'Entities'],
     ['choices', 'Choices'],
-    ['analyze', 'Analyze'],
+    ['links', 'Links'],
     ['xml', 'XML'],
   ];
 
@@ -122,7 +122,7 @@
       {#if app.tab === 'play'}<PlayDashboard />
       {:else if app.tab === 'entities'}<EntitiesPanel />
       {:else if app.tab === 'choices'}<ChoicesEditor />
-      {:else if app.tab === 'analyze'}<AnalyzePanel />
+      {:else if app.tab === 'links'}<LinksPanel />
       {:else}<XmlPanel />{/if}
     </div>
   </aside>
@@ -131,7 +131,7 @@
 {#if pending}
   <SelectionPopover sel={pending} onclose={() => (pending = null)} />
 {/if}
-<HoverCard />
+<HoverStack />
 
 <style>
   .top {

@@ -107,13 +107,13 @@ function parseEntity(el: Element): Entity {
 function parseAnalysis(el: Element): AnalysisSettings {
   const d = defaultAnalysis();
   const num = (n: string) => (el.hasAttribute(n) ? Number(el.getAttribute(n)) : undefined);
-  const cols = el.getAttribute('columns');
   return {
     start: num('start') ?? d.start,
     ...(num('end') ? { end: num('end') } : {}),
-    columns: cols === '1' || cols === '2' || cols === '3' ? (Number(cols) as 1 | 2 | 3) : 'auto',
     headingFactor: num('heading-factor') ?? d.headingFactor,
-    bareNames: el.getAttribute('bare-names') === 'true',
+    boldFactor: num('bold-factor') ?? d.boldFactor,
+    names: el.getAttribute('names') !== 'false',
+    ignore: kids(el, 'ignore').map((i) => i.textContent ?? '').filter(Boolean),
   };
 }
 
@@ -235,14 +235,18 @@ export function serializeAdventure(adv: Adventure): string {
   out += '  <entities>\n' + adv.entities.map(entityXml).join('') + '  </entities>\n';
 
   const an = adv.analysis;
-  if (an)
-    out += `  <analysis${attrs({
+  if (an) {
+    const a = attrs({
       start: an.start,
       end: an.end,
-      columns: an.columns,
       'heading-factor': an.headingFactor,
-      'bare-names': an.bareNames ? 'true' : undefined,
-    })}/>\n`;
+      'bold-factor': an.boldFactor,
+      names: an.names ? undefined : 'false',
+    });
+    out += an.ignore.length
+      ? `  <analysis${a}>\n${an.ignore.map((k) => `    <ignore>${escText(k)}</ignore>\n`).join('')}  </analysis>\n`
+      : `  <analysis${a}/>\n`;
+  }
 
   out += `  <session${attrs({ current: adv.session.current })}>\n`;
   for (const [choice, value] of Object.entries(adv.session.records))

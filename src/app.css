@@ -213,3 +213,22 @@ select:focus {
   cursor: default;
   user-select: none;
 }
+
+/* automatic links (Links tab): drawn over PDF pages and over crops in hover cards */
+.tlink {
+  position: absolute;
+  z-index: 3;
+  cursor: pointer;
+  border-bottom: 2px solid #1e7bff;
+  background: rgb(30 123 255 / 0.13);
+  border-radius: 2px;
+}
+.tlink:hover {
+  background: rgb(30 123 255 / 0.3);
+}
+.tlink.def {
+  border-bottom: none;
+  background: none;
+  outline: 1.5px dashed rgb(30 123 255 / 0.7);
+  cursor: help;
+}

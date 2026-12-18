@@ -4,19 +4,20 @@
   import LinkedText from './LinkedText.svelte';
   import AnchorPreview from './AnchorPreview.svelte';
   import EntityBadge from './EntityBadge.svelte';
+  import type { HoverState } from '../lib/state/app.svelte';
 
-  const h = $derived(app.hover);
-  const e = $derived(app.entity(h?.entityId));
+  let { h, level }: { h: HoverState; level: number } = $props();
+  const e = $derived(h.item.kind === 'entity' ? app.entity(h.item.id) : undefined);
+  const t = $derived(h.item.kind === 'term' ? app.termById.get(h.item.id) : undefined);
   const pdfAnchor = $derived(e?.anchors.find((a) => a.kind === 'pdf'));
   let card = $state<HTMLDivElement>();
-
-  function dismiss(ev: Event) {
-    if (app.hover && !card?.contains(ev.target as Node)) app.hover = null;
-  }
-  let pos = $state({ left: 0, top: 0 });
+  let pos = $state({ left: -9999, top: 0 });
+  /** pages where the term appears (besides its definition) */
+  const pages = $derived(t ? [...new Set(t.occ.map((o) => o.page))].sort((a, b) => a - b) : []);
+  const KIND = { heading: 'heading', bold: 'bold', name: 'name' } as const;
 
   $effect(() => {
-    if (!h || !card) return;
+    if (!card) return;
     const W = window.innerWidth, H = window.innerHeight;
     const cw = card.offsetWidth, ch = card.offsetHeight;
     let top = h.rect.bottom + 6;
@@ -26,18 +27,34 @@
   });
 </script>
 
-<svelte:window onpointerdown={dismiss} onwheel={dismiss} />
-
-{#if h && e}
+{#if e || t}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     class="hovercard"
+    data-hover-level={level}
+    style:z-index={1000 + level}
     bind:this={card}
     style:left="{pos.left}px"
     style:top="{pos.top}px"
     onmouseenter={() => app.keepHover()}
     onmouseleave={() => app.hideHover()}
   >
+    {#if t}
+      <header>
+        <span class="kind" title="Found as a {KIND[t.kind]}">{t.kind === 'heading' ? 'H' : t.kind === 'bold' ? 'B' : 'N'}</span>
+        <strong>{t.label}</strong>
+        <span class="spacer"></span>
+        <button class="icon" title="Go to it (p. {t.def.page})" onclick={() => app.goToTerm(t.id)}>⤴</button>
+      </header>
+      <AnchorPreview anchor={{ kind: 'pdf', page: t.def.page, rects: t.block.rects }} highlight={t.def.rects} self={t.id} showPage={false} maxW={380} maxH={340} />
+      <footer>
+        p. {t.def.page}{#if pages.length} · also on
+          {#each pages as p, i (p)}{i ? ', ' : ' '}<button
+              class="link"
+              onclick={() => app.goTo({ kind: 'pdf', page: p, rects: t.occ.filter((o) => o.page === p).flatMap((o) => o.rects) })}>{p}</button
+            >{/each}{/if}
+      </footer>
+    {:else if e}
     <header>
       <EntityBadge entity={e} />
       <strong>{e.name}</strong>
@@ -58,13 +75,30 @@
     {#if e.chapters.length}
       <footer>{e.chapters.map((c) => app.chapterById.get(c)?.title ?? c).join(' · ')}</footer>
     {/if}
+    {/if}
   </div>
 {/if}
 
 <style>
+  .kind {
+    font-size: 0.7rem;
+    font-weight: 700;
+    border: 1px solid #1e7bff;
+    color: #6aa8ff;
+    border-radius: 3px;
+    padding: 0 0.25rem;
+  }
+  button.link {
+    background: none;
+    border: none;
+    padding: 0;
+    color: #6aa8ff;
+    text-decoration: underline;
+    cursor: pointer;
+    font: inherit;
+  }
   .hovercard {
     position: fixed;
-    z-index: 1000;
     width: min(400px, 90vw);
     max-height: 70vh;
     overflow: auto;

@@ -3,6 +3,8 @@ import type { Rect } from '../model/types';
 /** A word positioned as fractions of the page (like anchor rects). */
 export interface Word extends Rect {
   t: string;
+  /** stroke thickness relative to the line's font size (bold words score higher); OCR only */
+  b?: number;
 }
 
 /** A text line; `block`/`para` are the OCR engine's grouping (paragraph changes are paragraph breaks). */

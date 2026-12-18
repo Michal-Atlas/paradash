@@ -73,21 +73,24 @@ export interface Source {
   text?: string;
 }
 
-/** Settings for automatic document analysis (see src/lib/analysis). */
+/** Settings for automatic links (see src/lib/analysis/links.ts). */
 export interface AnalysisSettings {
-  /** first page of the adventure proper (1-based) */
+  /** first page to look at (1-based) */
   start: number;
-  /** last page to analyse; undefined = last page */
+  /** last page; undefined = last page */
   end?: number;
-  columns: 'auto' | 1 | 2 | 3;
-  /** a line this many times taller than body text is a heading */
+  /** a line this many times larger than body text is a heading */
   headingFactor: number;
-  /** also link a character's bare first name ("Randalf") */
-  bareNames: boolean;
+  /** a word with strokes this many times thicker than the page's typical word is bold */
+  boldFactor: number;
+  /** also treat Paranoia-style names (Name-R-ABC-1) as link targets */
+  names: boolean;
+  /** term keys the user switched off */
+  ignore: string[];
 }
 
 export function defaultAnalysis(): AnalysisSettings {
-  return { start: 1, columns: 'auto', headingFactor: 1.25, bareNames: false };
+  return { start: 1, headingFactor: 1.25, boldFactor: 1.45, names: true, ignore: [] };
 }
 
 export interface Session {
