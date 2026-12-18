@@ -1,0 +1,199 @@
+:root {
+  --bg: #12141a;
+  --panel: #1b1e27;
+  --fg: #e6e6e6;
+  --muted: #8e94a3;
+  --line: #2f3442;
+  --hover: #262a36;
+  --accent: #ff4a3d;
+  --accent-dim: rgb(255 74 61 / 0.14);
+  --warn: #ffc53d;
+  --warn-bg: rgb(255 197 61 / 0.1);
+  --danger: #ff6b6b;
+  --danger-bg: rgb(255 80 80 / 0.15);
+  --note-bg: rgb(120 170 255 / 0.12);
+  --anchor-bg: rgb(255 74 61 / 0.12);
+  --anchor-sel-bg: rgb(255 197 61 / 0.25);
+  --anchor-bg-pdf: rgb(255 200 190 / 0.55);
+  --anchor-sel-bg-pdf: rgb(255 225 120 / 0.8);
+  --pdf-bg: #0b0c10;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+  --mono: ui-monospace, 'JetBrains Mono', Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--sans);
+  font-size: 15px;
+}
+#app {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+h2,
+h3 {
+  margin: 0.4rem 0;
+}
+h3 {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.25rem 0.5rem;
+}
+button {
+  cursor: pointer;
+  background: var(--hover);
+}
+button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+button.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #000;
+}
+button.icon {
+  background: none;
+  border-color: transparent;
+  padding: 0.1rem 0.3rem;
+  line-height: 1;
+}
+button.icon:hover {
+  border-color: var(--line);
+}
+button.icon.on {
+  background: var(--accent-dim);
+  color: var(--fg);
+}
+button.danger:hover,
+button.icon.danger:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+input:focus,
+textarea:focus,
+select:focus {
+  outline: 1px solid var(--accent);
+}
+
+/* entity types */
+.t-character { --type-color: #ff7a6e; }
+.t-quote { --type-color: #b49cff; }
+.t-item { --type-color: #5ad1c9; }
+.t-place { --type-color: #7fbf5f; }
+.t-event { --type-color: #ffc53d; }
+.t-other { --type-color: #9aa3b5; }
+
+.elink {
+  color: var(--type-color);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  border-radius: 2px;
+}
+.elink:hover,
+.elink:focus {
+  background: color-mix(in srgb, var(--type-color) 18%, transparent);
+  outline: none;
+}
+.elink.pinned {
+  text-decoration-style: solid;
+}
+
+/* Paranoia security clearances */
+.c-IR { background: #222; color: #ddd !important; border: 1px solid #666; }
+.c-R { background: #e53935; }
+.c-O { background: #fb8c00; }
+.c-Y { background: #fdd835; }
+.c-G { background: #43a047; }
+.c-B { background: #1e88e5; }
+.c-I { background: #5e35b1; color: #fff !important; }
+.c-V { background: #8e24aa; color: #fff !important; }
+.c-U { background: #fafafa; }
+
+/* pdf.js text layer (subset of pdf_viewer.css) */
+.textLayer {
+  position: absolute;
+  text-align: initial;
+  inset: 0;
+  overflow: clip;
+  opacity: 1;
+  line-height: 1;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
+  z-index: 1;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+}
+.textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+.textLayer > :not(.markedContent),
+.textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.textLayer .markedContent {
+  display: contents;
+}
+.textLayer span.pmention {
+  position: static !important;
+  transform: none !important;
+  font-size: inherit !important;
+  cursor: pointer;
+  border-bottom: 2px solid rgb(255 74 61 / 0.9);
+  background: rgb(255 74 61 / 0.12);
+}
+.textLayer ::selection {
+  background: rgb(0 100 255 / 0.3);
+}
+.textLayer br::selection {
+  background: transparent;
+}
+.textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+}

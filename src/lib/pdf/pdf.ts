@@ -1,0 +1,121 @@
+import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist';
+import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import type { Chapter, Rect } from '../model/types';
+
+GlobalWorkerOptions.workerSrc = workerUrl;
+
+export type { PDFDocumentProxy };
+
+export async function openPdf(bytes: ArrayBuffer): Promise<PDFDocumentProxy> {
+  // pdf.js transfers (detaches) the buffer it is given; hand it a copy.
+  return getDocument({ data: new Uint8Array(bytes.slice(0)) }).promise;
+}
+
+// ------------------------------------------------------------ region previews
+
+const PREVIEW_SCALE = 2;
+const pageCanvases = new WeakMap<PDFDocumentProxy, Map<number, Promise<HTMLCanvasElement>>>();
+
+function renderPageCanvas(doc: PDFDocumentProxy, pageNo: number): Promise<HTMLCanvasElement> {
+  let m = pageCanvases.get(doc);
+  if (!m) pageCanvases.set(doc, (m = new Map()));
+  let p = m.get(pageNo);
+  if (!p) {
+    p = (async () => {
+      const page = await doc.getPage(pageNo);
+      const vp = page.getViewport({ scale: PREVIEW_SCALE });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(vp.width);
+      canvas.height = Math.ceil(vp.height);
+      await page.render({ canvas, viewport: vp }).promise;
+      return canvas;
+    })();
+    m.set(pageNo, p);
+    // keep the cache small
+    if (m.size > 12) m.delete(m.keys().next().value!);
+  }
+  return p;
+}
+
+export function unionRect(rects: Rect[]): Rect {
+  const x0 = Math.min(...rects.map((r) => r.x));
+  const y0 = Math.min(...rects.map((r) => r.y));
+  const x1 = Math.max(...rects.map((r) => r.x + r.w));
+  const y1 = Math.max(...rects.map((r) => r.y + r.h));
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/** Draws the anchored region (padded) of a PDF page into `target`, at most maxW CSS px wide. */
+export async function drawRegion(
+  doc: PDFDocumentProxy,
+  pageNo: number,
+  rects: Rect[],
+  target: HTMLCanvasElement,
+  maxW = 360,
+  maxH = 260,
+) {
+  const src = await renderPageCanvas(doc, pageNo);
+  const pad = 0.015;
+  const u = rects.length ? unionRect(rects) : { x: 0, y: 0, w: 1, h: 1 };
+  const x = Math.max(0, u.x - pad) * src.width;
+  const y = Math.max(0, u.y - pad) * src.height;
+  const w = Math.min(1, u.w + 2 * pad) * src.width;
+  const h = Math.min(1 - Math.max(0, u.y - pad), u.h + 2 * pad) * src.height;
+  const k = Math.min(maxW / w, maxH / h, 1.25);
+  const dpr = window.devicePixelRatio || 1;
+  target.width = Math.round(w * k * dpr);
+  target.height = Math.round(h * k * dpr);
+  target.style.width = `${Math.round(w * k)}px`;
+  target.style.height = `${Math.round(h * k)}px`;
+  const ctx = target.getContext('2d')!;
+  ctx.drawImage(src, x, y, w, h, 0, 0, target.width, target.height);
+}
+
+// ------------------------------------------------------------ outline -> chapters
+
+export function slugify(s: string): string {
+  return (
+    s
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 40) || 'x'
+  );
+}
+
+export async function outlineToChapters(doc: PDFDocumentProxy, taken: Set<string>): Promise<Chapter[]> {
+  const outline = await doc.getOutline();
+  if (!outline) return [];
+  const uniq = (base: string) => {
+    let id = base;
+    for (let i = 2; taken.has(id); i++) id = `${base}-${i}`;
+    taken.add(id);
+    return id;
+  };
+  type Item = (typeof outline)[number];
+  const pageOf = async (item: Item): Promise<number | undefined> => {
+    try {
+      const dest = typeof item.dest === 'string' ? await doc.getDestination(item.dest) : item.dest;
+      if (!dest || !dest[0]) return undefined;
+      const ref = dest[0];
+      return typeof ref === 'number' ? ref + 1 : (await doc.getPageIndex(ref)) + 1;
+    } catch {
+      return undefined;
+    }
+  };
+  const conv = async (items: Item[]): Promise<Chapter[]> =>
+    Promise.all(
+      items.map(async (it) => {
+        const page = await pageOf(it);
+        return {
+          id: uniq(slugify(it.title)),
+          title: it.title,
+          ...(page ? { page } : {}),
+          children: await conv(it.items ?? []),
+        };
+      }),
+    );
+  return conv(outline);
+}
