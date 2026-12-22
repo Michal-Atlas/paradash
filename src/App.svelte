@@ -107,7 +107,7 @@
 
 <header class="top">
   <span class="logo" title="Paradash — The Computer is your friend">Paradash</span>
-  <input class="title" bind:value={app.adv.title} readonly={!app.editing} aria-label="Adventure title" />
+  <input class="title" bind:value={app.adv.title} placeholder="Adventure title" title="Adventure title (click to rename)" aria-label="Adventure title" />
   <span class="spacer"></span>
   <input bind:this={fileInput} type="file" accept=".xml,.pdf,application/pdf" multiple hidden onchange={(e) => openFiles(e.currentTarget.files)} />
   <Toolbar.Root class="bar" aria-label="Paradash">
@@ -234,10 +234,11 @@
     border: 1px solid transparent;
     font-size: 1.05rem;
     font-weight: 600;
-    min-width: 16rem;
+    flex: 0 1 26rem;
+    min-width: 10rem;
   }
-  .title:not([readonly]):hover,
-  .title:not([readonly]):focus {
+  .title:hover,
+  .title:focus {
     border-color: var(--line);
   }
   .spacer {
