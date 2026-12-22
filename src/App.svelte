@@ -73,10 +73,7 @@
     ['source', 'PDF', '▤'],
     ['panel', 'Entities & play', '▦'],
   ];
-  const shownPanes = $derived(PANES.map(([p]) => p).filter((p) => layout.show[p]));
-  function setPanes(v: string[]) {
-    for (const [p] of PANES) if (layout.show[p] !== v.includes(p)) layout.toggle(p);
-  }
+  const shownCount = $derived(PANES.filter(([p]) => layout.show[p]).length);
   /** the pane that takes the remaining width */
   const flexPane = $derived<Pane>(layout.show.source ? 'source' : layout.show.panel ? 'panel' : 'chapters');
   let mainW = $state(1200);
@@ -130,11 +127,18 @@
         {app.editing ? '✎ Edit' : '▶ Play'}
       </Toolbar.Button>
     </div>
-    <Toolbar.Group class="seg" type="multiple" aria-label="Panes" value={shownPanes} onValueChange={setPanes}>
+    <div class="seg" role="group" aria-label="Panes">
       {#each PANES as [p, label, icon] (p)}
-        <Toolbar.GroupItem value={p} title="{layout.show[p] ? 'Hide' : 'Show'} {label}">{icon} {label}</Toolbar.GroupItem>
+        {@const last = layout.show[p] && shownCount <= 1}
+        <Toolbar.Button
+          class={layout.show[p] ? 'on' : ''}
+          aria-pressed={layout.show[p]}
+          disabled={last}
+          onclick={() => layout.toggle(p)}
+          title={last ? `${label} is the only pane shown` : `${layout.show[p] ? 'Hide' : 'Show'} ${label}`}>{icon} {label}</Toolbar.Button
+        >
       {/each}
-    </Toolbar.Group>
+    </div>
     <div class="seg" role="group" aria-label="File">
       <Toolbar.Button onclick={() => fileInput?.click()} disabled={busy} title="Open a PDF or an adventure XML file (or drop it on the page)">{busy ? '…' : 'Open'}</Toolbar.Button>
       <Toolbar.Button onclick={exportXml} title="Download adventure XML">Export</Toolbar.Button>
