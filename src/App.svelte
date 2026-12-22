@@ -121,16 +121,15 @@
   <span class="spacer"></span>
   <input bind:this={fileInput} type="file" accept=".xml,.pdf,application/pdf" multiple hidden onchange={(e) => openFiles(e.currentTarget.files)} />
   <Toolbar.Root class="bar" aria-label="Paradash">
-    <Toolbar.Group
-      class="seg"
-      type="single"
-      aria-label="Mode"
-      value={app.editing ? 'edit' : 'play'}
-      onValueChange={(v: string) => v && (app.editing = v === 'edit')}
-    >
-      <Toolbar.GroupItem value="play" title="Play mode: editing controls are hidden">▶ Play</Toolbar.GroupItem>
-      <Toolbar.GroupItem value="edit" title="Edit mode: draw boxes, edit chapters and entities">✎ Edit</Toolbar.GroupItem>
-    </Toolbar.Group>
+    <div class="seg" role="group" aria-label="Mode">
+      <Toolbar.Button
+        class="mode"
+        onclick={() => (app.editing = !app.editing)}
+        title={app.editing ? 'Edit mode: click to switch to play mode (editing controls hidden)' : 'Play mode: click to switch to edit mode (draw boxes, edit chapters and entities)'}
+      >
+        {app.editing ? '✎ Edit' : '▶ Play'}
+      </Toolbar.Button>
+    </div>
     <Toolbar.Group class="seg" type="multiple" aria-label="Panes" value={shownPanes} onValueChange={setPanes}>
       {#each PANES as [p, label, icon] (p)}
         <Toolbar.GroupItem value={p} title="{layout.show[p] ? 'Hide' : 'Show'} {label}">{icon} {label}</Toolbar.GroupItem>
@@ -264,6 +263,12 @@
   }
   .spacer {
     flex: 1;
+  }
+  /* the mode button always shows the current mode, so it reads as a state, not a muted action */
+  .top :global(.seg > .mode) {
+    color: var(--fg);
+    min-width: 4.6em;
+    justify-content: center;
   }
   .banner {
     padding: 0.4rem 0.75rem;
