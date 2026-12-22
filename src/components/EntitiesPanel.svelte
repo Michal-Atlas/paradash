@@ -3,6 +3,7 @@
   import { ENTITY_TYPES } from '../lib/model/types';
   import { inPlay } from '../lib/model/conditions';
   import EntityEditor from './EntityEditor.svelte';
+  import EntityCard from './EntityCard.svelte';
   import EntityBadge from './EntityBadge.svelte';
 
   let q = $state('');
@@ -15,10 +16,37 @@
       .filter((e) => !onlyInPlay || inPlay(e, app.adv))
       .filter((e) => {
         const s = q.trim().toLowerCase();
-        return !s || [e.name, ...e.aliases].some((t) => t.toLowerCase().includes(s));
-      })
-      .sort((a, b) => a.name.localeCompare(b.name)),
+        return !s || e.name.toLowerCase().includes(s);
+      }),
   );
+
+  // ---- reordering (edit mode): drag a row by its handle above or below another
+  let armed = $state<string | null>(null);
+  let dragId = $state<string | null>(null);
+  let over = $state<{ id: string; where: 'before' | 'after' } | null>(null);
+  const placeAt = (ev: DragEvent) => {
+    const b = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+    return ev.clientY - b.top < b.height / 2 ? 'before' : 'after';
+  };
+  function ondragstart(ev: DragEvent, id: string) {
+    dragId = id;
+    ev.dataTransfer?.setData('text/plain', id);
+    if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
+  }
+  function ondragover(ev: DragEvent, id: string) {
+    if (!dragId || dragId === id) return;
+    ev.preventDefault();
+    over = { id, where: placeAt(ev) };
+  }
+  function ondrop(ev: DragEvent, id: string) {
+    ev.preventDefault();
+    if (dragId && dragId !== id) app.moveEntity(dragId, id, placeAt(ev));
+    ondragend();
+  }
+  function ondragend() {
+    armed = dragId = null;
+    over = null;
+  }
   const selected = $derived(app.entity(app.selectedEntityId));
 
   function create() {
@@ -33,21 +61,50 @@
   <div class="back">
     <button onclick={() => (app.selectedEntityId = null)}>← All entities</button>
   </div>
-  {#key selected.id}<EntityEditor entity={selected} />{/key}
+  {#if app.editing}
+    {#key selected.id}<EntityEditor entity={selected} />{/key}
+  {:else}
+    <EntityCard entity={selected} />
+  {/if}
 {:else}
   <div class="filters">
-    <input type="search" placeholder="Search or name a new entity…" bind:value={q} onkeydown={(e) => e.key === 'Enter' && !list.length && create()} />
+    <input
+      type="search"
+      placeholder={app.editing ? 'Search or name a new entity…' : 'Search…'}
+      bind:value={q}
+      onkeydown={(e) => app.editing && e.key === 'Enter' && !list.length && create()}
+    />
     <select bind:value={type}>
       <option value="">all types</option>
       {#each ENTITY_TYPES as t (t)}<option value={t}>{t}</option>{/each}
     </select>
     <label><input type="checkbox" bind:checked={onlyInPlay} /> in play</label>
-    <button onclick={create} title="Create entity">＋</button>
+    {#if app.editing}
+      <button onclick={create} title="Create entity">＋</button>
+      <button
+        onclick={() => confirm('Sort all entities by name? (This replaces the order you arranged.)') && app.sortEntitiesByName()}
+        title="Sort all entities by name">A–Z</button
+      >
+    {/if}
   </div>
   <ul>
     {#each list as e (e.id)}
-      <li>
-        <button onclick={() => (app.selectedEntityId = e.id)} onmouseenter={(ev) => app.showHover(e.id, ev.currentTarget)} onmouseleave={() => app.hideHover()}>
+      <li
+        class:dragging={dragId === e.id}
+        class:drop-before={over?.id === e.id && over.where === 'before'}
+        class:drop-after={over?.id === e.id && over.where === 'after'}
+        draggable={app.editing && armed === e.id}
+        ondragstart={(ev) => ondragstart(ev, e.id)}
+        ondragover={(ev) => ondragover(ev, e.id)}
+        ondragleave={() => over?.id === e.id && (over = null)}
+        ondrop={(ev) => ondrop(ev, e.id)}
+        {ondragend}
+      >
+        {#if app.editing}
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <span class="handle" title="Drag to reorder" onpointerdown={() => (armed = e.id)} onpointerup={() => (armed = null)}>⠿</span>
+        {/if}
+        <button onclick={() => (app.closeHovers(), (app.selectedEntityId = e.id))} onmouseenter={(ev) => app.showHover(e.id, ev.currentTarget)} onmouseleave={() => app.hideHover()}>
           <EntityBadge entity={e} />
           <span class="nm">{e.name}</span>
           {#if e.pinned}<span>📌</span>{/if}
@@ -56,7 +113,10 @@
         </button>
       </li>
     {:else}
-      <li class="hint">No entities. Draw a box on the PDF to create one, or type a name above and press ＋.</li>
+      <li class="hint">
+        {#if app.editing}No entities. Draw a box on the PDF to create one, or type a name above and press ＋.
+        {:else}No entities{q || type || onlyInPlay ? ' match' : ''}.{/if}
+      </li>
     {/each}
   </ul>
 {/if}
@@ -82,7 +142,30 @@
     padding: 0;
     margin: 0;
   }
+  li {
+    display: flex;
+    align-items: center;
+    border-top: 2px solid transparent;
+    border-bottom: 2px solid transparent;
+  }
+  li.dragging {
+    opacity: 0.4;
+  }
+  li.drop-before {
+    border-top-color: var(--accent);
+  }
+  li.drop-after {
+    border-bottom-color: var(--accent);
+  }
+  .handle {
+    cursor: grab;
+    color: var(--muted);
+    padding: 0 0.3rem;
+    user-select: none;
+  }
   li button {
+    flex: 1;
+    min-width: 0;
     width: 100%;
     display: flex;
     gap: 0.4rem;

@@ -1,104 +1,59 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<adventure version="1" title="The Glowing Cheese Incident">
-  <source kind="text" name="sample">THE GLOWING CHEESE INCIDENT
-A short Paranoia mission for 4-6 Troubleshooters
-
-INTRODUCTION
-Alpha Complex is happy. Being happy is mandatory. The Troubleshooters are summoned to Briefing Room 7-B by Supervisor Gloria-R-WRK-2, a nervous Red-clearance bureaucrat who has not slept in three daycycles.
-
-ACT 1: THE BRIEFING
-Gloria-R-WRK-2 explains that a shipment of Synthecheese from Food Vat Sector QQB has begun to glow. The Computer is concerned. The Troubleshooters must locate the shipment, determine whether the glow is treason, and return the cheese for analysis. Under no circumstances may they eat it.
-
-Gloria-R-WRK-2: A jittery Red-clearance supervisor with a clipboard she guards like her life depends on it (it does). She secretly belongs to the Anti-Mutant secret society and will report any Troubleshooter who mentions mutations.
-"Questions are welcome! Please submit them in triplicate. The forms are on Level 90."
-
-Each Troubleshooter receives one Cone Rifle with a single cone. The Cone Rifle is Orange clearance; using it is technically treason for Red Troubleshooters. Gloria does not mention this.
-
-ACT 2: THE CORRIDOR
-On the way to Sector QQB, the party encounters Randalf-R-ALF-1, an elderly Red-clearance citizen pinned under a collapsed vending machine. Randalf begs for help. Helping him costs time; ignoring him is efficient.
-Randalf-R-ALF-1: A wheezing old clone (he is on his sixth and final clone) who has worked in waste reclamation for 40 years. He knows every maintenance shaft in the sector. He hums the Alpha Complex anthem constantly, slightly off-key.
-
-ACT 3: FOOD VAT SECTOR QQB
-The vat room is a cavern of bubbling yellow sludge. Vat Supervisor Morty-O-VAT-4 insists nothing is wrong. The Synthecheese is glowing a soft green.
-Morty-O-VAT-4: An Orange-clearance supervisor who has been secretly selling Synthecheese on the black market. He will try to bribe the party with Happy Pills.
-The Glowing Synthecheese: Forty kilograms of Synthecheese, gently radiating. Anyone who touches it bare-handed develops a temporary green tint and the ability to hear the vats singing.
-
-ACT 4: RETURNING THE CHEESE
-The party must return to Briefing Room 7-B. The maintenance shafts are faster but dangerous. Friend Computer monitors their progress and may ask awkward questions.
-
-ACT 5: DEBRIEFING
-Gloria-R-WRK-2 conducts the debriefing. Award commendations and accusations as appropriate. Remember: the party is always guilty of something.
-If Randalf-R-ALF-1 is present, he arrives at the end of the debriefing.
-</source>
+<adventure version="2" title="The Glowing Cheese Incident">
+  <source name="sample.pdf" sha256="6f998b706df8f2655126725bed9203ea3cd7fe21abdb23d665edccaa1140de99"/>
   <chapters>
-    <chapter id="intro" title="Introduction"/>
-    <chapter id="act1" title="Act 1: The Briefing"/>
-    <chapter id="act2" title="Act 2: The Corridor"/>
-    <chapter id="act3" title="Act 3: Food Vat Sector QQB">
-      <chapter id="act3-vats" title="The Vat Room"/>
-      <chapter id="act3-bribe" title="Morty's Offer"/>
+    <chapter id="intro" title="Introduction" page="1">
+      <anchor page="1" rects="0.0695,0.1675,0.4136,0.0313"/>
     </chapter>
-    <chapter id="act4" title="Act 4: Returning the Cheese"/>
-    <chapter id="act5" title="Act 5: Debriefing"/>
+    <chapter id="act1" title="Act 1: The Briefing" page="1">
+      <anchor page="1" rects="0.0695,0.3024,0.4136,0.0313"/>
+    </chapter>
+    <chapter id="act2" title="Act 2: The Corridor" page="2">
+      <anchor page="2" rects="0.0695,0.0699,0.4136,0.0313"/>
+    </chapter>
+    <chapter id="act3" title="Act 3: Food Vat Sector QQB" page="2">
+      <anchor page="2" rects="0.0695,0.5367,0.4136,0.0547"/>
+      <chapter id="act3-vats" title="The Vat Room" page="2"/>
+      <chapter id="act3-bribe" title="Morty's Offer" page="2"/>
+    </chapter>
+    <chapter id="act4" title="Act 4: Returning the Cheese" page="3">
+      <anchor page="3" rects="0.0695,0.0699,0.4136,0.0547"/>
+    </chapter>
+    <chapter id="act5" title="Act 5: Debriefing" page="3">
+      <anchor page="3" rects="0.0695,0.3663,0.4136,0.0313"/>
+    </chapter>
   </chapters>
-  <choices>
-    <choice id="helped_randalf" chapter="act2" label="Did the party help Randalf?">
-      <option id="yes" label="Yes"/>
-      <option id="no" label="No"/>
-    </choice>
-    <choice id="took_bribe" chapter="act3-bribe" label="Did anyone accept Morty's bribe?">
-      <option id="yes" label="Yes"/>
-      <option id="no" label="No"/>
-    </choice>
-  </choices>
   <entities>
-    <entity id="gloria" type="character" name="Gloria-R-WRK-2" aliases="Gloria" clearance="R" chapters="act1 act5">
-      <description>Gloria-R-WRK-2: A jittery Red-clearance supervisor with a clipboard she guards like her life depends on it (it does). She secretly belongs to the Anti-Mutant secret society and will report any Troubleshooter who mentions mutations.</description>
-      <anchor start="608" end="839"/>
-      <notes>Speaks very fast. Taps her clipboard when nervous.</notes>
+    <entity id="gloria" type="character" name="Gloria-R-WRK-2" clearance="R" chapters="act1 act5">
+      <anchor page="1" rects="0.0695,0.5337,0.4136,0.1006"/>
+      <anchor page="1" rects="0.5168,0.2739,0.4136,0.0821"/>
     </entity>
     <entity id="gloria-quote" type="quote" name="Questions are welcome" chapters="act1">
-      <description>"Questions are welcome! Please submit them in triplicate. The forms are on Level 90."</description>
-      <anchor start="840" end="925"/>
+      <anchor page="1" rects="0.0867,0.6348,0.3793,0.0636"/>
     </entity>
-    <entity id="randalf" type="character" name="Randalf-R-ALF-1" aliases="Randalf" clearance="R" chapters="act2 act4 act5">
-      <description>Randalf-R-ALF-1: A wheezing old clone (he is on his sixth and final clone) who has worked in waste reclamation for 40 years. He knows every maintenance shaft in the sector. He hums the Alpha Complex anthem constantly, slightly off-key.</description>
-      <when choice="helped_randalf" is="yes" chapters="act4">Randalf is grateful for the help in Act 2: he appears from a vent and leads the party through a safe maintenance shaft, skipping the worst of Act 4.</when>
-      <when choice="helped_randalf" is="no" chapters="act4">Randalf remembers being left under the vending machine. He has reported the party for Insufficient Citizenship and sealed the maintenance shaft behind them.</when>
-      <when choice="helped_randalf" is="yes" chapters="act5">Randalf testifies on the party's behalf: +1 commendation each.</when>
-      <when choice="helped_randalf" is="no" chapters="act5">Randalf files a formal complaint (in triplicate). Gloria is delighted to process it.</when>
-      <anchor start="1348" end="1583"/>
-      <notes>Last clone! If he dies he is gone for good.</notes>
-    </entity>
-    <entity id="morty" type="character" name="Morty-O-VAT-4" aliases="Morty" clearance="O" chapters="act3">
-      <description>Morty-O-VAT-4: An Orange-clearance supervisor who has been secretly selling Synthecheese on the black market. He will try to bribe the party with Happy Pills.</description>
-      <when choice="took_bribe" is="yes" chapters="act5">Morty was arrested for black-marketeering; the Happy Pills the party accepted are now evidence.</when>
-      <anchor start="1761" end="1919"/>
-    </entity>
-    <entity id="cheese" type="item" name="Glowing Synthecheese" aliases="Synthecheese | cheese" chapters="act1 act3 act4">
-      <description>The Glowing Synthecheese: Forty kilograms of Synthecheese, gently radiating. Anyone who touches it bare-handed develops a temporary green tint and the ability to hear the vats singing.</description>
-      <anchor start="1920" end="2104"/>
-      <notes>Roll secretly each hour: on a 1 the glow gets brighter.</notes>
+    <entity id="briefing-room" type="place" name="Briefing Room 7-B" chapters="act1 act4 act5">
+      <anchor page="1" rects="0.0695,0.451,0.4136,0.0821"/>
     </entity>
     <entity id="cone-rifle" type="item" name="Cone Rifle" clearance="O" chapters="act1 act3" pinned="true">
-      <description>Each Troubleshooter receives one Cone Rifle with a single cone. The Cone Rifle is Orange clearance; using it is technically treason for Red Troubleshooters. Gloria does not mention this.</description>
-      <anchor start="927" end="1113"/>
+      <anchor page="1" rects="0.0695,0.698,0.4136,0.1006"/>
     </entity>
-    <entity id="computer" type="character" name="The Computer" aliases="Friend Computer" clearance="U" pinned="true">
-      <description>Your friend. Trust The Computer. The Computer is always right.</description>
-      <notes>Interject whenever things get too calm.</notes>
+    <entity id="randalf" type="character" name="Randalf-R-ALF-1" clearance="R" chapters="act2 act4 act5">
+      <anchor page="2" rects="0.0695,0.1815,0.4136,0.1192"/>
     </entity>
-    <entity id="briefing-room" type="place" name="Briefing Room 7-B" chapters="act1 act5">
-      <description>A small grey room with an uncomfortable bench and a large portrait of a smiling Computer terminal.</description>
+    <entity id="qqb" type="place" name="Food Vat Sector QQB" chapters="act3">
+      <anchor page="2" rects="0.0695,0.5891,0.4136,0.0821"/>
     </entity>
-    <entity id="qqb" type="place" name="Food Vat Sector QQB" aliases="Sector QQB" chapters="act3">
-      <description>The vat room is a cavern of bubbling yellow sludge. Vat Supervisor Morty-O-VAT-4 insists nothing is wrong. The Synthecheese is glowing a soft green.</description>
-      <anchor start="1612" end="1760"/>
+    <entity id="morty" type="character" name="Morty-O-VAT-4" clearance="O" chapters="act3">
+      <anchor page="2" rects="0.0695,0.6717,0.4136,0.0821"/>
+      <anchor page="2" rects="0.0695,0.837,0.4136,0.0451"/>
     </entity>
-    <entity id="happy-pills" type="item" name="Happy Pills" chapters="act3">
-      <description>Mandatory mood stabiliser. Side effects include giggling at executions.</description>
+    <entity id="cheese" type="item" name="Glowing Synthecheese" chapters="act1 act3 act4">
+      <anchor page="2" rects="0.0695,0.7543,0.4136,0.0821"/>
+      <anchor page="2" rects="0.9372,0.2801,0.0448,0.4531" rotate="-90"/>
+    </entity>
+    <entity id="computer" type="character" name="The Computer" clearance="U" pinned="true">
+      <anchor page="3" rects="0.0695,0.4779,0.4136,0.0636"/>
     </entity>
   </entities>
-  <session current="act1">
-  </session>
+  <session current="act1"/>
 </adventure>

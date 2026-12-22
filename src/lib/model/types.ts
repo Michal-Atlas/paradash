@@ -12,103 +12,69 @@ export interface Rect {
   h: number;
 }
 
-export type Anchor =
-  /** `rotate`: degrees (clockwise) to turn the box's content when it is previewed */
-  | { kind: 'pdf'; page: number; rects: Rect[]; rotate?: number }
-  | { kind: 'text'; start: number; end: number };
+/** A box on a PDF page (stored as <anchor>). Several rects are drawn as one box around them all. */
+export interface Anchor {
+  /** 1-based page number */
+  page: number;
+  rects: Rect[];
+  /** degrees (clockwise) to turn the box's content when it is previewed */
+  rotate?: number;
+}
 
 export interface Chapter {
   id: string;
   title: string;
   /** 1-based PDF page where the chapter starts, if known. */
   page?: number;
-  /** Where the chapter's text lives in the source (boxes on PDF pages or text ranges). */
+  /** Where the chapter is in the PDF (boxes). */
   anchors: Anchor[];
   children: Chapter[];
-}
-
-export interface ChoiceOption {
-  id: string;
-  label: string;
-}
-
-export interface Choice {
-  id: string;
-  /** Chapter in which this choice is asked. */
-  chapter: string;
-  label: string;
-  options: ChoiceOption[];
-}
-
-/** Text shown on an entity only once `choice` was recorded as `is`. */
-export interface Variant {
-  choice: string;
-  is: string;
-  /** Restrict to these chapters; empty = whenever the entity is shown. */
-  chapters: string[];
-  text: string;
 }
 
 export interface Entity {
   id: string;
   type: EntityType;
   name: string;
-  aliases: string[];
   clearance?: Clearance;
   chapters: string[];
   pinned: boolean;
-  description: string;
-  variants: Variant[];
   anchors: Anchor[];
-  notes: string;
 }
 
+/** The PDF the adventure is made from (the file itself stays in the browser; it is matched by hash). */
 export interface Source {
-  kind: 'none' | 'text' | 'pdf';
   name?: string;
   sha256?: string;
-  /** Pasted text (only when kind === 'text'). */
-  text?: string;
 }
 
 export interface Session {
   current?: string;
-  /** choice id -> option id */
-  records: Record<string, string>;
 }
 
 export interface Adventure {
-  version: 1;
   title: string;
   source: Source;
   chapters: Chapter[];
-  choices: Choice[];
   entities: Entity[];
   session: Session;
 }
 
 export function emptyAdventure(): Adventure {
   return {
-    version: 1,
     title: 'Untitled adventure',
-    source: { kind: 'none' },
+    source: {},
     chapters: [],
-    choices: [],
     entities: [],
-    session: { records: {} },
+    session: {},
   };
 }
 
 export function newEntity(partial: Partial<Entity> & { id: string; name: string }): Entity {
   return {
     type: 'character',
-    aliases: [],
     chapters: [],
     pinned: false,
-    description: '',
-    variants: [],
     anchors: [],
-    notes: '',
     ...partial,
   };
 }

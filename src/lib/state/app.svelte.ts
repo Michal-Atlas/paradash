@@ -1,12 +1,11 @@
-import { buildMatcher, type Matcher } from '../linker/matcher';
-import { activeVariants, flattenChapters, indentChapter, inPlay, moveChapterTo, outdentChapter, type DropPlace } from '../model/conditions';
+import { flattenChapters, indentChapter, inPlay, moveById, moveChapterTo, outdentChapter, type DropPlace } from '../model/conditions';
 import { emptyAdventure, newEntity, type Adventure, type Anchor, type Chapter, type Entity } from '../model/types';
 import { parseAdventure, serializeAdventure } from '../model/xml';
 import { openPdf, outlineToChapters, slugify, type PDFDocumentProxy } from '../pdf/pdf';
 import { layout } from './layout.svelte';
 import { forgetOcr, loadPdf, loadSavedXml, savePdf, saveXml, sha256Hex } from './persist';
 
-export type Tab = 'play' | 'entities' | 'choices' | 'xml';
+export type Tab = 'play' | 'entities' | 'xml';
 
 export type HoverItem = { kind: 'entity'; id: string };
 
@@ -28,7 +27,7 @@ class AppState {
   adv = $state<Adventure>(emptyAdventure());
   pdf = $state.raw<PDFDocumentProxy | null>(null);
   /** true when the adventure references a PDF that is not loaded */
-  pdfMissing = $derived(this.adv.source.kind === 'pdf' && !this.pdf);
+  pdfMissing = $derived(!!this.adv.source.sha256 && !this.pdf);
   tab = $state<Tab>('play');
   selectedEntityId = $state<string | null>(null);
   /** open hover cards, bottom first */
@@ -43,10 +42,18 @@ class AppState {
   loaded = $state(false);
 
   entityById = $derived(new Map(this.adv.entities.map((e) => [e.id, e])));
-  matcher: Matcher = $derived(buildMatcher(this.adv.entities));
   flatChapters = $derived(flattenChapters(this.adv.chapters));
   chapterById = $derived(new Map(this.flatChapters.map((f) => [f.chapter.id, f.chapter])));
   inPlayEntities = $derived(this.adv.entities.filter((e) => inPlay(e, this.adv)));
+
+  /** Edit mode shows every editing control; play mode hides them all. Remembered with the layout. */
+  get editing() {
+    return layout.editing;
+  }
+  set editing(v: boolean) {
+    layout.editing = v;
+    if (!v && this.tab === 'xml') this.tab = 'play';
+  }
 
   /** entity that Shift+drawn boxes are added to (the last one a box was added to or created for) */
   boxTargetId = $state<string | null>(null);
@@ -77,8 +84,13 @@ class AppState {
   }
 
   async loadSample() {
-    const res = await fetch(import.meta.env.BASE_URL + 'sample.paradash.xml');
-    await this.loadXml(await res.text());
+    const base = import.meta.env.BASE_URL;
+    const [xml, pdf] = await Promise.all([
+      fetch(base + 'sample.paradash.xml').then((r) => r.text()),
+      fetch(base + 'sample.pdf').then((r) => r.arrayBuffer()),
+    ]);
+    await savePdf(await sha256Hex(pdf), pdf);
+    await this.loadXml(xml);
   }
 
   async loadXml(xml: string) {
@@ -86,7 +98,7 @@ class AppState {
     this.adv = adv;
     this.selectedEntityId = null;
     this.setPdf(null);
-    if (adv.source.kind === 'pdf' && adv.source.sha256) {
+    if (adv.source.sha256) {
       const bytes = await loadPdf(adv.source.sha256);
       if (bytes) await this.setPdf(await openPdf(bytes), adv.source.sha256);
     }
@@ -113,10 +125,10 @@ class AppState {
     const doc = await openPdf(bytes);
     await savePdf(sha, bytes);
     const src = this.adv.source;
-    if (src.kind === 'pdf' && src.sha256 && src.sha256 !== sha && this.adv.entities.length) {
+    if (src.sha256 && src.sha256 !== sha && this.adv.entities.length) {
       this.error = `Note: this PDF differs from the one the adventure was made with (${src.name}). Anchors may be off.`;
     }
-    this.adv.source = { kind: 'pdf', name: file.name, sha256: sha };
+    this.adv.source = { name: file.name, sha256: sha };
     await this.setPdf(doc, sha);
     if (this.adv.title === 'Untitled adventure') this.adv.title = file.name.replace(/\.pdf$/i, '');
     if (!this.adv.chapters.length) {
@@ -129,11 +141,6 @@ class AppState {
     if (!this.pdf) return;
     const chapters = await outlineToChapters(this.pdf, new Set(this.chapterById.keys()));
     this.adv.chapters.push(...chapters);
-  }
-
-  setText(text: string, name = 'pasted text') {
-    this.adv.source = { kind: 'text', name, text };
-    this.setPdf(null);
   }
 
   // ------------------------------------------------------------ entities
@@ -157,6 +164,15 @@ class AppState {
     if (this.boxTargetId === id) this.boxTargetId = null;
   }
 
+  /** Reorders entities; the order is saved and used by every list. */
+  moveEntity(id: string, target: string, where: 'before' | 'after') {
+    moveById(this.adv.entities, id, target, where);
+  }
+
+  sortEntitiesByName() {
+    this.adv.entities.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
   openEntity(id: string) {
     this.selectedEntityId = id;
     this.tab = 'entities';
@@ -165,18 +181,13 @@ class AppState {
 
   /** Shows a box full screen; ‹ › step through `group` (e.g. all boxes of the entity). */
   openFullscreen(anchor: Anchor, group: Anchor[] = [anchor]) {
-    const pdf: Anchor[] = group.filter((a) => a.kind === 'pdf');
     this.closeHovers();
-    this.fullscreen = { anchors: pdf, index: Math.max(0, pdf.indexOf(anchor)) };
+    this.fullscreen = { anchors: group, index: Math.max(0, group.indexOf(anchor)) };
   }
 
   goTo(anchor: Anchor) {
     layout.show.source = true;
     this.jump = { anchor, nonce: (this.jump?.nonce ?? 0) + 1 };
-  }
-
-  activeVariants(e: Entity) {
-    return activeVariants(e, this.adv);
   }
 
   // ------------------------------------------------------------ chapters
@@ -232,7 +243,7 @@ class AppState {
     if (!ch) return;
     const a = ch.anchors[0];
     if (a) this.goTo(a);
-    else if (ch.page && this.adv.source.kind === 'pdf') this.goTo({ kind: 'pdf', page: ch.page, rects: [] });
+    else if (ch.page) this.goTo({ page: ch.page, rects: [] });
   }
 
   // ------------------------------------------------------------ boxes
@@ -243,28 +254,6 @@ class AppState {
     if (!e) return;
     e.anchors.push(anchor);
     this.boxTargetId = e.id;
-  }
-
-  // ------------------------------------------------------------ choices
-
-  record(choiceId: string, optionId: string | undefined) {
-    if (optionId === undefined) delete this.adv.session.records[choiceId];
-    else this.adv.session.records[choiceId] = optionId;
-  }
-
-  addChoice(label: string, chapter: string, options: string[]) {
-    const id = uniqueId(slugify(label).replace(/-/g, '_'), this.adv.choices.map((c) => c.id));
-    this.adv.choices.push({
-      id,
-      chapter,
-      label,
-      options: options.map((o) => ({ id: slugify(o).replace(/-/g, '_'), label: o })),
-    });
-  }
-
-  removeChoice(id: string) {
-    this.adv.choices = this.adv.choices.filter((c) => c.id !== id);
-    delete this.adv.session.records[id];
   }
 
   // ------------------------------------------------------------ hover cards

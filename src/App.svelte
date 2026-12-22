@@ -5,11 +5,9 @@
   import type { PendingSelection } from './lib/selection';
   import { slugify } from './lib/pdf/pdf';
   import ChapterTree from './components/ChapterTree.svelte';
-  import TextSource from './components/TextSource.svelte';
   import PdfViewer from './lib/pdf/PdfViewer.svelte';
   import PlayDashboard from './components/PlayDashboard.svelte';
   import EntitiesPanel from './components/EntitiesPanel.svelte';
-  import ChoicesEditor from './components/ChoicesEditor.svelte';
   import XmlPanel from './components/XmlPanel.svelte';
   import { layout, MIN_W, type Pane } from './lib/state/layout.svelte';
   import HoverStack from './components/HoverStack.svelte';
@@ -32,7 +30,7 @@
       for (const f of Array.from(files)) {
         if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') await app.attachPdf(f);
         else if (/\.xml$/i.test(f.name)) await app.loadXml(await f.text());
-        else app.setText(await f.text(), f.name);
+        else throw new Error(`${f.name}: open a PDF or a .paradash.xml file`);
       }
       app.error = app.error?.startsWith('Note:') ? app.error : null;
     } catch (e) {
@@ -57,13 +55,12 @@
   const TABS: [Tab, string][] = [
     ['play', 'Play'],
     ['entities', 'Entities'],
-    ['choices', 'Choices'],
     ['xml', 'XML'],
   ];
 
   const PANES: [Pane, string, string][] = [
     ['chapters', 'Chapters', '☰'],
-    ['source', 'PDF / text', '▤'],
+    ['source', 'PDF', '▤'],
     ['panel', 'Entities & play', '▦'],
   ];
   /** the pane that takes the remaining width */
@@ -105,17 +102,20 @@
 <svelte:window ondragover={(e) => e.preventDefault()} {ondrop} />
 
 <header class="top">
-  <span class="logo" title="Paradash — The Computer is your friend">◉ Paradash</span>
-  <input class="title" bind:value={app.adv.title} aria-label="Adventure title" />
+  <span class="logo" title="Paradash — The Computer is your friend">Paradash</span>
+  <input class="title" bind:value={app.adv.title} readonly={!app.editing} aria-label="Adventure title" />
   <span class="spacer"></span>
+  <span class="mode" role="group" aria-label="Mode">
+    <button class:on={!app.editing} onclick={() => (app.editing = false)} title="Play mode: editing controls are hidden">▶ Play</button>
+    <button class:on={app.editing} onclick={() => (app.editing = true)} title="Edit mode: draw boxes, edit chapters and entities">✎ Edit</button>
+  </span>
   <span class="panes" role="group" aria-label="Panes">
     {#each PANES as [p, label, icon] (p)}
       <button class:on={layout.show[p]} onclick={() => layout.toggle(p)} title="{layout.show[p] ? 'Hide' : 'Show'} {label}">{icon} {label}</button>
     {/each}
   </span>
-  <input bind:this={fileInput} type="file" accept=".xml,.pdf,.txt,.md,application/pdf,text/plain" multiple hidden onchange={(e) => openFiles(e.currentTarget.files)} />
-  <button onclick={() => fileInput?.click()} disabled={busy} title="Open adventure XML, PDF, or text file (or drop it on the page)">{busy ? '…' : 'Open'}</button>
-  <button onclick={() => app.setText('')} title="Paste adventure text">Paste text</button>
+  <input bind:this={fileInput} type="file" accept=".xml,.pdf,application/pdf" multiple hidden onchange={(e) => openFiles(e.currentTarget.files)} />
+  <button onclick={() => fileInput?.click()} disabled={busy} title="Open a PDF or an adventure XML file (or drop it on the page)">{busy ? '…' : 'Open'}</button>
   <button onclick={exportXml} title="Download adventure XML">Export</button>
   <details class="menu" bind:open={menuOpen}>
     <summary>⋯</summary>
@@ -153,7 +153,9 @@
     {#if app.pdf}
       <PdfViewer onselect={(s) => (pending = s)} />
     {:else if !app.pdfMissing}
-      <div class="textscroll"><TextSource onselect={(s) => (pending = s)} /></div>
+      <div class="empty">
+        <p>Open the adventure's PDF to start: drop it here or use <button onclick={() => fileInput?.click()}>Open</button></p>
+      </div>
     {/if}
   </section>
   {#if layout.show.panel}
@@ -163,7 +165,7 @@
     {/if}
     <aside class="right" class:grow={flexPane === 'panel'} style:width={flexPane === 'panel' ? null : `${layout.panelW}px`}>
       <nav class="tabs">
-        {#each TABS as [t, label] (t)}
+        {#each TABS.filter(([t]) => app.editing || t !== 'xml') as [t, label] (t)}
           <button class:on={app.tab === t} onclick={() => (app.tab = t)}>
             {label}{#if t === 'play'}<span class="n">{app.inPlayEntities.length}</span>{/if}{#if t === 'entities'}<span class="n">{app.adv.entities.length}</span>{/if}
           </button>
@@ -172,14 +174,13 @@
       <div class="panel">
         {#if app.tab === 'play'}<PlayDashboard />
         {:else if app.tab === 'entities'}<EntitiesPanel />
-        {:else if app.tab === 'choices'}<ChoicesEditor />
         {:else}<XmlPanel />{/if}
       </div>
     </aside>
   {/if}
 </main>
 
-{#if pending}
+{#if pending && app.editing}
   <SelectionPopover sel={pending} onclose={() => (pending = null)} />
 {/if}
 <HoverStack />
@@ -190,14 +191,19 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.4rem 0.75rem;
-    border-bottom: 2px solid var(--accent);
-    background: var(--panel);
+    padding: 0.35rem 0.75rem;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+  }
+  /* the header stays quiet (grey) until the pointer is on it */
+  .top:not(:hover) :is(.logo, button:not(.on), summary) {
+    color: var(--muted);
+    border-color: transparent;
   }
   .logo {
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    color: var(--accent);
+    font-variant: small-caps;
+    letter-spacing: 0.06em;
+    font-size: 1.05rem;
   }
   .title {
     background: transparent;
@@ -206,8 +212,8 @@
     font-weight: 600;
     min-width: 16rem;
   }
-  .title:hover,
-  .title:focus {
+  .title:not([readonly]):hover,
+  .title:not([readonly]):focus {
     border-color: var(--line);
   }
   .spacer {
@@ -299,8 +305,26 @@
   :global(body.resizing) :global(canvas) {
     pointer-events: none;
   }
-  .panes {
+  .panes,
+  .mode {
     display: flex;
+  }
+  .mode button {
+    border-radius: 0;
+    margin-left: -1px;
+    color: var(--muted);
+  }
+  .mode button:first-child {
+    border-radius: 4px 0 0 4px;
+  }
+  .mode button:last-child {
+    border-radius: 0 4px 4px 0;
+  }
+  .mode button.on {
+    color: var(--on-accent);
+    background: var(--accent);
+    border-color: var(--accent);
+    font-weight: 600;
   }
   .panes button {
     border-radius: 0;
@@ -318,9 +342,12 @@
     color: var(--fg);
     background: var(--hover);
   }
-  .textscroll {
-    overflow: auto;
+  .empty {
     flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
   }
   .right {
     display: flex;
@@ -341,8 +368,10 @@
   }
   .tabs button.on {
     border-bottom-color: var(--accent);
-    color: var(--accent);
-    font-weight: 600;
+    color: var(--fg);
+  }
+  .tabs button:not(.on) {
+    color: var(--muted);
   }
   .n {
     font-size: 0.7em;

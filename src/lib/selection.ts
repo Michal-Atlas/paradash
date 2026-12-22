@@ -1,18 +1,9 @@
 import type { Anchor } from './model/types';
 
+/** A box just drawn on the PDF, waiting for the user to say what it is. */
 export interface PendingSelection {
-  /** selected text (pasted-text sources only; empty for PDF boxes) */
-  text: string;
   anchor: Anchor;
-  /** viewport coords for the popover (center-bottom of selection) */
+  /** viewport coords for the popover (centre-bottom of the box) */
   x: number;
   y: number;
-}
-
-/** Number of text characters between the start of `root` and (node, offset). */
-export function textOffset(root: Node, node: Node, offset: number): number {
-  const r = document.createRange();
-  r.selectNodeContents(root);
-  r.setEnd(node, offset);
-  return r.toString().length;
 }

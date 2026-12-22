@@ -12,13 +12,6 @@
     else list.push(id);
   };
 
-  /** text saved by earlier versions of Paradash (entities now only hold boxes) */
-  const legacy = $derived(!!(e.description || e.notes || e.variants.length));
-  function dropLegacy() {
-    e.description = '';
-    e.notes = '';
-    e.variants = [];
-  }
 </script>
 
 <div class="editor">
@@ -39,8 +32,18 @@
     {#if !app.flatChapters.length}<span class="hint">No chapters defined.</span>{/if}
     <div class="chapters">
       {#each app.flatChapters as f (f.chapter.id)}
-        <label style:padding-left="{f.depth}rem">
-          <input type="checkbox" checked={e.chapters.includes(f.chapter.id)} onchange={() => toggle(e.chapters, f.chapter.id)} />
+        {@const via = f.path.find((p) => e.chapters.includes(p))}
+        <label
+          style:padding-left="{f.depth}rem"
+          class:inherited={via}
+          title={via ? `Included with “${app.chapterById.get(via)?.title ?? via}”` : undefined}
+        >
+          <input
+            type="checkbox"
+            checked={!!via || e.chapters.includes(f.chapter.id)}
+            disabled={!!via}
+            onchange={() => toggle(e.chapters, f.chapter.id)}
+          />
           {f.chapter.title}
         </label>
       {/each}
@@ -60,30 +63,6 @@
     </legend>
     <EntityBoxes anchors={e.anchors} edit />
   </fieldset>
-
-  {#if app.adv.source.kind === 'text'}
-    <label>
-      Aliases <span class="hint">(separate with |; linked in pasted text)</span>
-      <input
-        value={e.aliases.join(' | ')}
-        onchange={(ev) =>
-          (e.aliases = ev.currentTarget.value
-            .split('|')
-            .map((s) => s.trim())
-            .filter(Boolean))}
-      />
-    </label>
-  {/if}
-
-  {#if legacy}
-    <details class="legacy">
-      <summary class="hint">Text from an earlier version (not shown anywhere)</summary>
-      {#if e.description}<p>{e.description}</p>{/if}
-      {#each e.variants as v, i (i)}<p>{v.text}</p>{/each}
-      {#if e.notes}<p>{e.notes}</p>{/if}
-      <button class="danger" onclick={dropLegacy}>Delete this text</button>
-    </details>
-  {/if}
 
   <div class="row end">
     <span class="hint">id: {e.id}</span>
@@ -133,19 +112,17 @@
     font-size: 0.85rem;
     color: var(--muted);
   }
+  label.inherited {
+    color: var(--muted);
+  }
   .chapters {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
-    gap: 0.1rem 0.6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
   }
   .small {
     font-size: 0.75rem;
     padding: 0 0.4rem;
-  }
-  .legacy p {
-    white-space: pre-wrap;
-    font-size: 0.85rem;
-    color: var(--muted);
   }
   .hint {
     color: var(--muted);

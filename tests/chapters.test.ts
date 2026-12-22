@@ -46,7 +46,7 @@ describe('rotated boxes', () => {
       <entity id="x" type="item" name="X"><anchor page="2" rects="0.1,0.1,0.2,0.4" rotate="90"/><anchor page="3" rects="0,0,1,1"/></entity>
     </entities></adventure>`;
     const adv = parseAdventure(xml);
-    expect(adv.entities[0].anchors.map((a) => (a.kind === 'pdf' ? a.rotate : null))).toEqual([90, undefined]);
+    expect(adv.entities[0].anchors.map((a) => a.rotate)).toEqual([90, undefined]);
     const out = serializeAdventure(adv);
     expect(out).toContain('rotate="90"');
     expect(out.match(/rotate=/g)).toHaveLength(1);
@@ -58,5 +58,22 @@ describe('rotated boxes', () => {
     const [w, h] = rotatedSize(200, 100, 10);
     expect(w).toBeGreaterThan(200);
     expect(h).toBeGreaterThan(100);
+  });
+});
+
+describe('reordering entities', () => {
+  const list = () => ['a', 'b', 'c', 'd'].map((id) => ({ id }));
+  const ids = (l: { id: string }[]) => l.map((x) => x.id).join('');
+  it('moves an item before or after another, keeping the rest in order', async () => {
+    const { moveById } = await import('../src/lib/model/conditions');
+    let l = list();
+    expect(moveById(l, 'd', 'b', 'before')).toBe(true);
+    expect(ids(l)).toBe('adbc');
+    l = list();
+    moveById(l, 'a', 'c', 'after');
+    expect(ids(l)).toBe('bcad');
+    expect(moveById(l, 'a', 'a', 'after')).toBe(false);
+    expect(moveById(l, 'x', 'a', 'after')).toBe(false);
+    expect(ids(l)).toBe('bcad');
   });
 });

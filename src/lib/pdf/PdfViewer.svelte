@@ -39,7 +39,7 @@
   }
 
   function onpointerdown(ev: PointerEvent) {
-    if (ev.button !== 0) return;
+    if (ev.button !== 0 || !app.editing) return;
     const el = (ev.target as HTMLElement).closest<HTMLElement>('.page');
     if (!el || (ev.target as HTMLElement).closest('.ovtag, .covtag')) return;
     ev.preventDefault();
@@ -62,7 +62,7 @@
     drag = null;
     const r = draftRect(d);
     if (r.w < 0.01 || r.h < 0.005) return;
-    const anchor = { kind: 'pdf' as const, page: d.page, rects: [r] };
+    const anchor = { page: d.page, rects: [r] };
     ev.stopPropagation();
     // Shift: add straight to the entity boxes were last added to
     if (ev.shiftKey && target) {
@@ -74,7 +74,6 @@
     }
     const b = d.el.getBoundingClientRect();
     onselect({
-      text: '',
       anchor,
       x: b.left + (r.x + r.w / 2) * b.width,
       y: Math.min(b.top + (r.y + r.h) * b.height, window.innerHeight - 160),
@@ -119,7 +118,7 @@
   // ------------------------------------------------------------ jumping
   $effect(() => {
     const j = app.jump;
-    if (!j || j.anchor.kind !== 'pdf' || !scroller) return;
+    if (!j || !scroller) return;
     const { page, rects } = j.anchor;
     const el = scroller.querySelector<HTMLElement>(`.page[data-page="${page}"]`);
     if (!el) return;
@@ -200,14 +199,17 @@
     <span>/ {doc.numPages}</span>
   </label>
   <span class="sep"></span>
-  <span class="muted">
-    drag to draw a box{#if target}{' · '}<b>Shift</b>+drag adds a box to <b>{target.name}</b>{/if}
-  </span>
+  {#if app.editing}
+    <span class="muted">
+      drag to draw a box{#if target}{' · '}<b>Shift</b>+drag adds a box to <b>{target.name}</b>{/if}
+    </span>
+  {/if}
   {#if added}<span class="added">✓ {added}</span>{/if}
 </div>
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class="scroller"
+  class:drawing={app.editing}
   bind:this={scroller}
   bind:clientWidth={measuredW}
   {onscroll}
@@ -254,8 +256,10 @@
     color: var(--warn);
   }
   .scroller :global(.page) {
-    cursor: crosshair;
     user-select: none;
+  }
+  .scroller.drawing :global(.page) {
+    cursor: crosshair;
   }
   .pageno {
     display: flex;

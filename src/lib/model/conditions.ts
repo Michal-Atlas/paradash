@@ -1,4 +1,4 @@
-import type { Adventure, Chapter, Entity, Variant } from './types';
+import type { Adventure, Chapter, Entity } from './types';
 
 export interface FlatChapter {
   chapter: Chapter;
@@ -39,25 +39,6 @@ export function entityInChapter(e: Entity, chapters: Chapter[], current: string 
 
 export function inPlay(e: Entity, adv: Adventure): boolean {
   return e.pinned || entityInChapter(e, adv.chapters, adv.session.current);
-}
-
-/** Variants whose choice has been recorded with the matching option and whose chapter filter fits. */
-export function activeVariants(e: Entity, adv: Adventure): Variant[] {
-  const scope = chapterScope(adv.chapters, adv.session.current);
-  return e.variants.filter(
-    (v) =>
-      adv.session.records[v.choice] === v.is &&
-      (v.chapters.length === 0 || v.chapters.some((c) => scope.has(c))),
-  );
-}
-
-/** All variants with their state, for edit views. */
-export function variantStatus(v: Variant, adv: Adventure): 'active' | 'other-chapter' | 'not-chosen' | 'pending' {
-  const rec = adv.session.records[v.choice];
-  if (rec === undefined) return 'pending';
-  if (rec !== v.is) return 'not-chosen';
-  const scope = chapterScope(adv.chapters, adv.session.current);
-  return v.chapters.length === 0 || v.chapters.some((c) => scope.has(c)) ? 'active' : 'other-chapter';
 }
 
 export type DropPlace = 'before' | 'after' | 'inside';
@@ -101,4 +82,15 @@ export function indentChapter(chapters: Chapter[], id: string): boolean {
   const siblings = f.path.length ? findChapter(chapters, f.path.at(-1)!)!.children : chapters;
   const i = siblings.findIndex((c) => c.id === id);
   return i > 0 ? moveChapterTo(chapters, id, siblings[i - 1].id, 'inside') : false;
+}
+
+/** Moves the item with `id` just before or after the one with `target` (keeping everything else in order). */
+export function moveById<T extends { id: string }>(list: T[], id: string, target: string, where: 'before' | 'after'): boolean {
+  if (id === target) return false;
+  const from = list.findIndex((x) => x.id === id);
+  if (from < 0 || !list.some((x) => x.id === target)) return false;
+  const [item] = list.splice(from, 1);
+  const to = list.findIndex((x) => x.id === target);
+  list.splice(where === 'before' ? to : to + 1, 0, item);
+  return true;
 }

@@ -14,9 +14,13 @@
     <EntityBadge entity={e} />
     <button class="name" onclick={() => (open = !open)}>{e.name}</button>
     {#if e.anchors.length > 1}<span class="n" title="Boxes">{e.anchors.length}▭</span>{/if}
-    <button class="icon" title={e.pinned ? 'Unpin' : 'Pin (always show)'} class:on={e.pinned} onclick={() => (e.pinned = !e.pinned)}>📌</button>
-    {#if e.anchors[0]}<button class="icon" title="Show in source" onclick={() => app.goTo(e.anchors[0])}>⤴</button>{/if}
-    <button class="icon" title="Edit" onclick={() => app.openEntity(e.id)}>✎</button>
+    {#if app.editing}
+      <button class="icon" title={e.pinned ? 'Unpin' : 'Pin (always show)'} class:on={e.pinned} onclick={() => (e.pinned = !e.pinned)}>📌</button>
+    {:else if e.pinned}
+      <span title="Pinned: always shown">📌</span>
+    {/if}
+    {#if e.anchors[0]}<button class="icon" title="Show in the PDF" onclick={() => app.goTo(e.anchors[0])}>⤴</button>{/if}
+    {#if app.editing}<button class="icon" title="Edit" onclick={() => app.openEntity(e.id)}>✎</button>{/if}
   </header>
   {#if open}<EntityBoxes anchors={e.anchors} />{/if}
 </article>
