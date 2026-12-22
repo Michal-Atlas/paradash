@@ -41,16 +41,6 @@ If Randalf-R-ALF-1 is present, he arrives at the end of the debriefing.
     <chapter id="act4" title="Act 4: Returning the Cheese"/>
     <chapter id="act5" title="Act 5: Debriefing"/>
   </chapters>
-  <choices>
-    <choice id="helped_randalf" chapter="act2" label="Did the party help Randalf?">
-      <option id="yes" label="Yes"/>
-      <option id="no" label="No"/>
-    </choice>
-    <choice id="took_bribe" chapter="act3-bribe" label="Did anyone accept Morty's bribe?">
-      <option id="yes" label="Yes"/>
-      <option id="no" label="No"/>
-    </choice>
-  </choices>
   <entities>
     <entity id="gloria" type="character" name="Gloria-R-WRK-2" aliases="Gloria" clearance="R" chapters="act1 act5">
       <description>Gloria-R-WRK-2: A jittery Red-clearance supervisor with a clipboard she guards like her life depends on it (it does). She secretly belongs to the Anti-Mutant secret society and will report any Troubleshooter who mentions mutations.</description>
@@ -63,16 +53,11 @@ If Randalf-R-ALF-1 is present, he arrives at the end of the debriefing.
     </entity>
     <entity id="randalf" type="character" name="Randalf-R-ALF-1" aliases="Randalf" clearance="R" chapters="act2 act4 act5">
       <description>Randalf-R-ALF-1: A wheezing old clone (he is on his sixth and final clone) who has worked in waste reclamation for 40 years. He knows every maintenance shaft in the sector. He hums the Alpha Complex anthem constantly, slightly off-key.</description>
-      <when choice="helped_randalf" is="yes" chapters="act4">Randalf is grateful for the help in Act 2: he appears from a vent and leads the party through a safe maintenance shaft, skipping the worst of Act 4.</when>
-      <when choice="helped_randalf" is="no" chapters="act4">Randalf remembers being left under the vending machine. He has reported the party for Insufficient Citizenship and sealed the maintenance shaft behind them.</when>
-      <when choice="helped_randalf" is="yes" chapters="act5">Randalf testifies on the party's behalf: +1 commendation each.</when>
-      <when choice="helped_randalf" is="no" chapters="act5">Randalf files a formal complaint (in triplicate). Gloria is delighted to process it.</when>
       <anchor start="1348" end="1583"/>
       <notes>Last clone! If he dies he is gone for good.</notes>
     </entity>
     <entity id="morty" type="character" name="Morty-O-VAT-4" aliases="Morty" clearance="O" chapters="act3">
       <description>Morty-O-VAT-4: An Orange-clearance supervisor who has been secretly selling Synthecheese on the black market. He will try to bribe the party with Happy Pills.</description>
-      <when choice="took_bribe" is="yes" chapters="act5">Morty was arrested for black-marketeering; the Happy Pills the party accepted are now evidence.</when>
       <anchor start="1761" end="1919"/>
     </entity>
     <entity id="cheese" type="item" name="Glowing Synthecheese" aliases="Synthecheese | cheese" chapters="act1 act3 act4">

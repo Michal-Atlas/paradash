@@ -5,12 +5,10 @@ import {
   type Adventure,
   type Anchor,
   type Chapter,
-  type Choice,
   type Clearance,
   type Entity,
   type EntityType,
   type Rect,
-  type Variant,
 } from './types';
 
 export class AdventureParseError extends Error {}
@@ -63,20 +61,6 @@ function parseChapter(el: Element): Chapter {
   };
 }
 
-function parseChoice(el: Element): Choice {
-  const id = el.getAttribute('id');
-  if (!id) throw new AdventureParseError('<choice> without id');
-  return {
-    id,
-    chapter: el.getAttribute('chapter') ?? '',
-    label: el.getAttribute('label') ?? id,
-    options: kids(el, 'option').map((o) => ({
-      id: o.getAttribute('id') ?? '',
-      label: o.getAttribute('label') ?? o.getAttribute('id') ?? '',
-    })),
-  };
-}
-
 function parseEntity(el: Element): Entity {
   const id = el.getAttribute('id');
   const name = el.getAttribute('name');
@@ -84,12 +68,6 @@ function parseEntity(el: Element): Entity {
   const type = (el.getAttribute('type') ?? 'other') as EntityType;
   const clearance = el.getAttribute('clearance') as Clearance | null;
   const anchors = parseAnchors(el);
-  const variants: Variant[] = kids(el, 'when').map((w) => ({
-    choice: w.getAttribute('choice') ?? '',
-    is: w.getAttribute('is') ?? '',
-    chapters: split(w.getAttribute('chapters')),
-    text: w.textContent ?? '',
-  }));
   return {
     id,
     name,
@@ -99,7 +77,6 @@ function parseEntity(el: Element): Entity {
     chapters: split(el.getAttribute('chapters')),
     pinned: el.getAttribute('pinned') === 'true',
     description: kid(el, 'description')?.textContent ?? '',
-    variants,
     anchors,
     notes: kid(el, 'notes')?.textContent ?? '',
   };
@@ -131,8 +108,6 @@ export function parseAdventure(xml: string): Adventure {
 
   const chapters = kid(root, 'chapters');
   if (chapters) adv.chapters = kids(chapters, 'chapter').map(parseChapter);
-  const choices = kid(root, 'choices');
-  if (choices) adv.choices = kids(choices, 'choice').map(parseChoice);
   const entities = kid(root, 'entities');
   if (entities) adv.entities = kids(entities, 'entity').map(parseEntity);
 
@@ -141,11 +116,6 @@ export function parseAdventure(xml: string): Adventure {
   if (session) {
     const cur = session.getAttribute('current');
     if (cur) adv.session.current = cur;
-    for (const r of kids(session, 'record')) {
-      const c = r.getAttribute('choice');
-      const v = r.getAttribute('value');
-      if (c && v) adv.session.records[c] = v;
-    }
   }
   return adv;
 }
@@ -194,8 +164,6 @@ function entityXml(e: Entity): string {
     pinned: e.pinned ? 'true' : undefined,
   })}>\n`;
   if (e.description) out += `${ind}<description>${escText(e.description)}</description>\n`;
-  for (const v of e.variants)
-    out += `${ind}<when${attrs({ choice: v.choice, is: v.is, chapters: v.chapters.join(' ') })}>${escText(v.text)}</when>\n`;
   for (const a of e.anchors) out += anchorXml(a, ind);
   if (e.notes) out += `${ind}<notes>${escText(e.notes)}</notes>\n`;
   return out + '    </entity>\n';
@@ -209,19 +177,8 @@ export function serializeAdventure(adv: Adventure): string {
 
   out += '  <chapters>\n' + adv.chapters.map((c) => chapterXml(c, '    ')).join('') + '  </chapters>\n';
 
-  out += '  <choices>\n';
-  for (const c of adv.choices) {
-    out += `    <choice${attrs({ id: c.id, chapter: c.chapter, label: c.label })}>\n`;
-    for (const o of c.options) out += `      <option${attrs({ id: o.id, label: o.label })}/>\n`;
-    out += '    </choice>\n';
-  }
-  out += '  </choices>\n';
-
   out += '  <entities>\n' + adv.entities.map(entityXml).join('') + '  </entities>\n';
 
-  out += `  <session${attrs({ current: adv.session.current })}>\n`;
-  for (const [choice, value] of Object.entries(adv.session.records))
-    out += `    <record${attrs({ choice, value })}/>\n`;
-  out += '  </session>\n</adventure>\n';
+  out += `  <session${attrs({ current: adv.session.current })}/>\n</adventure>\n`;
   return out;
 }

@@ -27,28 +27,6 @@ export interface Chapter {
   children: Chapter[];
 }
 
-export interface ChoiceOption {
-  id: string;
-  label: string;
-}
-
-export interface Choice {
-  id: string;
-  /** Chapter in which this choice is asked. */
-  chapter: string;
-  label: string;
-  options: ChoiceOption[];
-}
-
-/** Text shown on an entity only once `choice` was recorded as `is`. */
-export interface Variant {
-  choice: string;
-  is: string;
-  /** Restrict to these chapters; empty = whenever the entity is shown. */
-  chapters: string[];
-  text: string;
-}
-
 export interface Entity {
   id: string;
   type: EntityType;
@@ -58,7 +36,6 @@ export interface Entity {
   chapters: string[];
   pinned: boolean;
   description: string;
-  variants: Variant[];
   anchors: Anchor[];
   notes: string;
 }
@@ -73,8 +50,6 @@ export interface Source {
 
 export interface Session {
   current?: string;
-  /** choice id -> option id */
-  records: Record<string, string>;
 }
 
 export interface Adventure {
@@ -82,7 +57,6 @@ export interface Adventure {
   title: string;
   source: Source;
   chapters: Chapter[];
-  choices: Choice[];
   entities: Entity[];
   session: Session;
 }
@@ -93,9 +67,8 @@ export function emptyAdventure(): Adventure {
     title: 'Untitled adventure',
     source: { kind: 'none' },
     chapters: [],
-    choices: [],
     entities: [],
-    session: { records: {} },
+    session: {},
   };
 }
 
@@ -106,7 +79,6 @@ export function newEntity(partial: Partial<Entity> & { id: string; name: string 
     chapters: [],
     pinned: false,
     description: '',
-    variants: [],
     anchors: [],
     notes: '',
     ...partial,

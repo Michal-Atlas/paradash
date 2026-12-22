@@ -1,12 +1,12 @@
 import { buildMatcher, type Matcher } from '../linker/matcher';
-import { activeVariants, flattenChapters, indentChapter, inPlay, moveChapterTo, outdentChapter, type DropPlace } from '../model/conditions';
+import { flattenChapters, indentChapter, inPlay, moveChapterTo, outdentChapter, type DropPlace } from '../model/conditions';
 import { emptyAdventure, newEntity, type Adventure, type Anchor, type Chapter, type Entity } from '../model/types';
 import { parseAdventure, serializeAdventure } from '../model/xml';
 import { openPdf, outlineToChapters, slugify, type PDFDocumentProxy } from '../pdf/pdf';
 import { layout } from './layout.svelte';
 import { forgetOcr, loadPdf, loadSavedXml, savePdf, saveXml, sha256Hex } from './persist';
 
-export type Tab = 'play' | 'entities' | 'choices' | 'xml';
+export type Tab = 'play' | 'entities' | 'xml';
 
 export type HoverItem = { kind: 'entity'; id: string };
 
@@ -175,10 +175,6 @@ class AppState {
     this.jump = { anchor, nonce: (this.jump?.nonce ?? 0) + 1 };
   }
 
-  activeVariants(e: Entity) {
-    return activeVariants(e, this.adv);
-  }
-
   // ------------------------------------------------------------ chapters
 
   addChapter(title: string, parentId?: string, page?: number): Chapter {
@@ -243,28 +239,6 @@ class AppState {
     if (!e) return;
     e.anchors.push(anchor);
     this.boxTargetId = e.id;
-  }
-
-  // ------------------------------------------------------------ choices
-
-  record(choiceId: string, optionId: string | undefined) {
-    if (optionId === undefined) delete this.adv.session.records[choiceId];
-    else this.adv.session.records[choiceId] = optionId;
-  }
-
-  addChoice(label: string, chapter: string, options: string[]) {
-    const id = uniqueId(slugify(label).replace(/-/g, '_'), this.adv.choices.map((c) => c.id));
-    this.adv.choices.push({
-      id,
-      chapter,
-      label,
-      options: options.map((o) => ({ id: slugify(o).replace(/-/g, '_'), label: o })),
-    });
-  }
-
-  removeChoice(id: string) {
-    this.adv.choices = this.adv.choices.filter((c) => c.id !== id);
-    delete this.adv.session.records[id];
   }
 
   // ------------------------------------------------------------ hover cards

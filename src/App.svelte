@@ -9,7 +9,6 @@
   import PdfViewer from './lib/pdf/PdfViewer.svelte';
   import PlayDashboard from './components/PlayDashboard.svelte';
   import EntitiesPanel from './components/EntitiesPanel.svelte';
-  import ChoicesEditor from './components/ChoicesEditor.svelte';
   import XmlPanel from './components/XmlPanel.svelte';
   import { layout, MIN_W, type Pane } from './lib/state/layout.svelte';
   import HoverStack from './components/HoverStack.svelte';
@@ -57,7 +56,6 @@
   const TABS: [Tab, string][] = [
     ['play', 'Play'],
     ['entities', 'Entities'],
-    ['choices', 'Choices'],
     ['xml', 'XML'],
   ];
 
@@ -172,7 +170,6 @@
       <div class="panel">
         {#if app.tab === 'play'}<PlayDashboard />
         {:else if app.tab === 'entities'}<EntitiesPanel />
-        {:else if app.tab === 'choices'}<ChoicesEditor />
         {:else}<XmlPanel />{/if}
       </div>
     </aside>

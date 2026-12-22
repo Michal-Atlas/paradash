@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseAdventure, serializeAdventure } from '../src/lib/model/xml';
-import { activeVariants, inPlay } from '../src/lib/model/conditions';
+import { inPlay } from '../src/lib/model/conditions';
 import { buildMatcher } from '../src/lib/linker/matcher';
 import { linkify } from '../src/lib/linker/linkify';
 import { emptyAdventure, newEntity, type Adventure } from '../src/lib/model/types';
@@ -19,9 +19,6 @@ function sample(): Adventure {
     },
     { id: 'c6', title: 'Act 6', anchors: [{ kind: 'text', start: 0, end: 4 }], children: [] },
   ];
-  a.choices = [
-    { id: 'helped', chapter: 'c2', label: 'Did they help?', options: [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }] },
-  ];
   a.entities = [
     newEntity({
       id: 'randalf',
@@ -30,16 +27,12 @@ function sample(): Adventure {
       clearance: 'R',
       chapters: ['c2', 'c6'],
       description: 'An old\n  multi-line description <with> tags & stuff',
-      variants: [
-        { choice: 'helped', is: 'no', chapters: ['c6'], text: 'Randalf is evil.' },
-        { choice: 'helped', is: 'yes', chapters: ['c6'], text: 'Randalf saves the day.' },
-      ],
       anchors: [{ kind: 'pdf', page: 4, rects: [{ x: 0.1, y: 0.2, w: 0.3, h: 0.05 }] }, { kind: 'text', start: 3, end: 9 }],
       notes: 'Speaks in riddles',
     }),
     newEntity({ id: 'gun', name: 'Laser', type: 'item', chapters: ['c2a'], pinned: true }),
   ];
-  a.session = { current: 'c2', records: { helped: 'no' } };
+  a.session = { current: 'c2' };
   return a;
 }
 
@@ -67,15 +60,6 @@ describe('conditions', () => {
     a.session.current = 'c6';
     gun.pinned = false;
     expect(inPlay(gun, a)).toBe(false);
-  });
-  it('shows variants only once recorded and in the right chapter', () => {
-    const a = sample();
-    const r = a.entities[0];
-    expect(activeVariants(r, a)).toEqual([]); // current c2, variants for c6
-    a.session.current = 'c6';
-    expect(activeVariants(r, a).map((v) => v.text)).toEqual(['Randalf is evil.']);
-    a.session.records = {};
-    expect(activeVariants(r, a)).toEqual([]);
   });
 });
 

@@ -13,11 +13,10 @@
   };
 
   /** text saved by earlier versions of Paradash (entities now only hold boxes) */
-  const legacy = $derived(!!(e.description || e.notes || e.variants.length));
+  const legacy = $derived(!!(e.description || e.notes));
   function dropLegacy() {
     e.description = '';
     e.notes = '';
-    e.variants = [];
   }
 </script>
 
@@ -79,7 +78,6 @@
     <details class="legacy">
       <summary class="hint">Text from an earlier version (not shown anywhere)</summary>
       {#if e.description}<p>{e.description}</p>{/if}
-      {#each e.variants as v, i (i)}<p>{v.text}</p>{/each}
       {#if e.notes}<p>{e.notes}</p>{/if}
       <button class="danger" onclick={dropLegacy}>Delete this text</button>
     </details>

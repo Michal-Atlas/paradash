@@ -2,7 +2,6 @@
   import { app } from '../lib/state/app.svelte';
   import { ENTITY_TYPES } from '../lib/model/types';
   import EntityCard from './EntityCard.svelte';
-  import ChoicesPanel from './ChoicesPanel.svelte';
   import EntityBoxes from './EntityBoxes.svelte';
   import { layout } from '../lib/state/layout.svelte';
 
@@ -38,7 +37,6 @@
       <EntityBoxes anchors={cur.anchors} edit overlay hint={false} />
     </details>
   {/if}
-  <ChoicesPanel />
   {#if pinned.length}
     <section>
       <h3>📌 Pinned</h3>
