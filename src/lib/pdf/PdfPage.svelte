@@ -131,7 +131,7 @@
     position: relative;
     margin: 0 auto 12px;
     background: white;
-    box-shadow: 0 2px 10px rgb(0 0 0 / 0.4);
+    box-shadow: var(--shadow);
   }
   canvas {
     position: absolute;
@@ -154,13 +154,13 @@
   }
   .cov {
     position: absolute;
-    border: 2px dashed rgb(90 150 255 / 0.7);
+    border: 1px dashed var(--chapter);
     pointer-events: none;
     z-index: 2;
   }
   .cov.cur {
-    border-color: rgb(90 150 255);
-    background: rgb(90 150 255 / 0.06);
+    border-style: solid;
+    background: color-mix(in srgb, var(--chapter) 6%, transparent);
   }
   .covtag {
     position: absolute;
@@ -173,15 +173,15 @@
     font-size: 0.72rem;
     padding: 1px 5px;
     border-radius: 0 3px 3px 0;
-    background: rgb(90 150 255);
-    color: #000;
+    background: var(--chapter);
+    color: var(--bg);
     cursor: pointer;
     z-index: 3;
   }
   .draft {
     position: absolute;
     border: 2px solid var(--accent);
-    background: rgb(255 74 61 / 0.12);
+    background: var(--accent-dim);
     pointer-events: none;
     z-index: 5;
   }
@@ -197,7 +197,7 @@
     padding: 1px 5px;
     border-radius: 3px 0 0 3px;
     background: var(--accent);
-    color: #000;
+    color: var(--on-accent);
     cursor: pointer;
     z-index: 3;
   }

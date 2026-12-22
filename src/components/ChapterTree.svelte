@@ -114,7 +114,8 @@
             onpointerdown={() => (armed = c.id)}
             onpointerup={() => (armed = null)}>⠿</span
           >
-          <input class="title" bind:value={c.title} />
+          <input class="title" bind:value={c.title} onfocus={() => app.setCurrent(c.id)} />
+          <span class="tools">
           <input class="page" type="number" min="1" placeholder="p." bind:value={c.page} title="PDF page" />
           <button class="icon" title="Move up" onclick={() => app.moveChapter(c.id, -1)}>↑</button>
           <button class="icon" title="Move down" onclick={() => app.moveChapter(c.id, 1)}>↓</button>
@@ -125,6 +126,7 @@
             <button class="icon" title="Forget this chapter's location{c.anchors.length > 1 ? 's' : ''} in the document" onclick={() => (c.anchors = [])}>⌖✕</button>
           {/if}
           <button class="icon danger" title="Delete" onclick={() => confirm(`Delete chapter “${c.title}” and its subchapters?`) && app.removeChapter(c.id)}>✕</button>
+          </span>
         {:else}
           <button
             class="ch"
@@ -238,7 +240,7 @@
     flex: 1;
   }
   .loc {
-    color: rgb(90 150 255);
+    color: var(--chapter);
     font-size: 0.8em;
   }
   .n,
@@ -249,6 +251,22 @@
   .title {
     flex: 1;
     min-width: 0;
+  }
+  li:has(.tools) {
+    flex-wrap: wrap;
+  }
+  /* a chapter's editing tools: on a second line, shown for the current chapter or while pointing at / typing in it */
+  .tools {
+    display: none;
+    flex-basis: 100%;
+    gap: 0.1rem;
+    align-items: center;
+    padding: 0.1rem 0 0.3rem 1.2rem;
+  }
+  li:hover .tools,
+  li:focus-within .tools,
+  li.current .tools {
+    display: flex;
   }
   .page {
     width: 3.5em;

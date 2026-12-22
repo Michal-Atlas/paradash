@@ -61,7 +61,7 @@
     background: var(--panel);
     border: 1px solid var(--line);
     border-radius: 8px;
-    box-shadow: 0 8px 30px rgb(0 0 0 / 0.45);
+    box-shadow: var(--shadow);
     padding: 0.5rem 0.6rem;
     font-size: 0.9rem;
     display: flex;

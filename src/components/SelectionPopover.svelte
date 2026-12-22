@@ -145,7 +145,7 @@
     background: var(--panel);
     border: 1px solid var(--accent);
     border-radius: 8px;
-    box-shadow: 0 6px 24px rgb(0 0 0 / 0.5);
+    box-shadow: var(--shadow);
     width: min(520px, 92vw);
   }
   .row,

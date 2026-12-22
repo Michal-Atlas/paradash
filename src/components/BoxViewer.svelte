@@ -86,7 +86,7 @@
     position: fixed;
     inset: 0;
     z-index: 2000;
-    background: rgb(10 10 12 / 0.97);
+    background: var(--backdrop);
     display: flex;
     flex-direction: column;
   }
@@ -111,6 +111,6 @@
   }
   canvas {
     display: block;
-    box-shadow: 0 4px 30px rgb(0 0 0 / 0.6);
+    box-shadow: var(--shadow);
   }
 </style>

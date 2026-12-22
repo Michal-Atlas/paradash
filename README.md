@@ -12,6 +12,7 @@ A GM dashboard for running **Paranoia** (and other TTRPG) adventures, in the bro
 - **Chapters and subchapters.** Draw a box around a heading and choose **Chapter location…** to tie a chapter to its place in the document. Double-click a chapter to jump there. The Play tab shows the chapter's location box and the boxes of every entity in play.
 - **Entity order.** Entities are listed in the order you arrange them, in the Entities tab and in Play. In edit mode, drag one by its ⠿ handle to move it; **A–Z** sorts them all by name once. The order is saved with the adventure.
 - **Entities in chapters.** Entities come into play with the chapters they're assigned to. Pinned entities are always shown. A PDF's outline can be imported as the chapter tree. In edit mode, drag a chapter by its ⠿ handle onto another to make it a subchapter, or onto the top or bottom edge of a row to move it there; → and ← nest and un-nest a chapter.
+- **Look.** A plain, minimal style: near-black and soft white with one accent colour, a serif text face and thin grey lines. It follows the system's light or dark setting.
 - Your work autosaves to the browser (IndexedDB, which also keeps the PDF). Use **Export** to download a `.paradash.xml` file and **Open** to load one. You can also edit the XML directly in the XML tab.
 
 ## Adventure format

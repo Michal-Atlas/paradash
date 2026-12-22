@@ -102,7 +102,7 @@
 <svelte:window ondragover={(e) => e.preventDefault()} {ondrop} />
 
 <header class="top">
-  <span class="logo" title="Paradash — The Computer is your friend">◉ Paradash</span>
+  <span class="logo" title="Paradash — The Computer is your friend">Paradash</span>
   <input class="title" bind:value={app.adv.title} readonly={!app.editing} aria-label="Adventure title" />
   <span class="spacer"></span>
   <span class="mode" role="group" aria-label="Mode">
@@ -191,14 +191,19 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.4rem 0.75rem;
-    border-bottom: 2px solid var(--accent);
-    background: var(--panel);
+    padding: 0.35rem 0.75rem;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+  }
+  /* the header stays quiet (grey) until the pointer is on it */
+  .top:not(:hover) :is(.logo, button:not(.on), summary) {
+    color: var(--muted);
+    border-color: transparent;
   }
   .logo {
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    color: var(--accent);
+    font-variant: small-caps;
+    letter-spacing: 0.06em;
+    font-size: 1.05rem;
   }
   .title {
     background: transparent;
@@ -316,7 +321,7 @@
     border-radius: 0 4px 4px 0;
   }
   .mode button.on {
-    color: #000;
+    color: var(--on-accent);
     background: var(--accent);
     border-color: var(--accent);
     font-weight: 600;
@@ -363,8 +368,10 @@
   }
   .tabs button.on {
     border-bottom-color: var(--accent);
-    color: var(--accent);
-    font-weight: 600;
+    color: var(--fg);
+  }
+  .tabs button:not(.on) {
+    color: var(--muted);
   }
   .n {
     font-size: 0.7em;
