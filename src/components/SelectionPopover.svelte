@@ -77,58 +77,76 @@
 
 <svelte:window {onkeydown} />
 
-<div class="popover" style:left="{sel.x}px" style:top="{sel.y}px" role="dialog" aria-label="Selection actions">
+<div class="popover" style:left="{sel.x}px" style:top="{sel.y}px" role="dialog" aria-label="Box actions">
   {#if mode === 'menu'}
-    <div class="row">
-      <button onclick={() => (mode = 'new')}>＋ New entity</button>
+    <div class="menu" role="menu">
+      <button role="menuitem" onclick={() => (mode = 'new')}><span class="ic">＋</span>New entity</button>
       {#if app.adv.entities.length}
-        <button onclick={startAdd}>▭ Add to entity…</button>
+        <button role="menuitem" onclick={startAdd}><span class="ic">▭</span>Add to an entity…</button>
       {/if}
-      <button onclick={startChapter}>§ Chapter location…</button>
-      <button class="ghost" onclick={onclose}>✕</button>
+      <button role="menuitem" onclick={startChapter}><span class="ic">§</span>Chapter location…</button>
     </div>
-    <div class="row rot">
-      <span>Text in the box is turned?</span>
-      <button class="icon" title="Turn the preview left 90°" onclick={() => turn(-90)}>⟲</button>
-      <button class="icon" title="Turn the preview right 90°" onclick={() => turn(90)}>⟳</button>
-      <span class:on={rot}>{rot ? `preview turned ${rot}°` : 'not turned'}</span>
-    </div>
+    <footer>
+      <span class="muted">Text turned?</span>
+      <span class="seg" role="group" aria-label="Turn the box">
+        <button title="Turn the preview left 90°" onclick={() => turn(-90)}>⟲</button>
+        <button title="Turn the preview right 90°" onclick={() => turn(90)}>⟳</button>
+      </span>
+      <span class="muted" class:on={rot}>{rot ? `${rot}°` : 'no'}</span>
+      <span class="grow"></span>
+      <button class="icon" title="Close (Esc)" onclick={onclose}>✕</button>
+    </footer>
   {:else if mode === 'new'}
     <form onsubmit={(e) => (e.preventDefault(), create())}>
+      <label for="pop-name">Name</label>
       <!-- svelte-ignore a11y_autofocus -->
-      <input placeholder="Entity name" bind:value={name} autofocus />
-      <select bind:value={type}>
+      <input id="pop-name" placeholder="Entity name" bind:value={name} autofocus />
+      <label for="pop-type">Type</label>
+      <select id="pop-type" bind:value={type}>
         {#each ENTITY_TYPES as t (t)}<option value={t}>{t}</option>{/each}
       </select>
-      <button type="submit" disabled={!name.trim()}>Create</button>
-      <button type="button" class="ghost" onclick={() => (mode = 'menu')}>←</button>
+      <footer>
+        <button type="button" onclick={() => (mode = 'menu')}>← Back</button>
+        <span class="grow"></span>
+        <button type="submit" class="primary" disabled={!name.trim()}>Create</button>
+      </footer>
     </form>
   {:else if mode === 'add'}
     <form onsubmit={(e) => (e.preventDefault(), add())}>
-      <select bind:value={target}>
-        <option value="" disabled>Choose entity…</option>
+      <label for="pop-target">Entity</label>
+      <select id="pop-target" bind:value={target}>
+        <option value="" disabled>Choose…</option>
         {#each sortedEntities as e (e.id)}<option value={e.id}>{e.name}</option>{/each}
       </select>
-      <button type="submit" disabled={!target}>Add box</button>
-      <button type="button" class="ghost" onclick={() => (mode = 'menu')}>←</button>
+      <footer>
+        <button type="button" onclick={() => (mode = 'menu')}>← Back</button>
+        <span class="grow"></span>
+        <button type="submit" class="primary" disabled={!target}>Add box</button>
+      </footer>
     </form>
   {:else if mode === 'chapter'}
     <form onsubmit={(e) => (e.preventDefault(), chapter())}>
-      <select bind:value={chapterTarget}>
+      <label for="pop-ch">Chapter</label>
+      <select id="pop-ch" bind:value={chapterTarget}>
         <option value="">New chapter…</option>
         {#each app.flatChapters as f (f.chapter.id)}
           <option value={f.chapter.id}>{' '.repeat(f.depth * 2)}{f.chapter.title}{f.chapter.anchors.length ? ' ✓' : ''}</option>
         {/each}
       </select>
       {#if !chapterTarget}
-        <input placeholder="Chapter title" bind:value={chapterTitle} />
-        <select bind:value={chapterParent} title="Parent chapter">
-          <option value="">top level</option>
-          {#each app.flatChapters as f (f.chapter.id)}<option value={f.chapter.id}>in: {f.chapter.title}</option>{/each}
+        <label for="pop-title">Title</label>
+        <input id="pop-title" placeholder="Chapter title" bind:value={chapterTitle} />
+        <label for="pop-parent">Inside</label>
+        <select id="pop-parent" bind:value={chapterParent}>
+          <option value="">(top level)</option>
+          {#each app.flatChapters as f (f.chapter.id)}<option value={f.chapter.id}>{' '.repeat(f.depth * 2)}{f.chapter.title}</option>{/each}
         </select>
       {/if}
-      <button type="submit" disabled={!chapterTarget && !chapterTitle.trim()}>{chapterTarget ? 'Set location' : 'Add chapter'}</button>
-      <button type="button" class="ghost" onclick={() => (mode = 'menu')}>←</button>
+      <footer>
+        <button type="button" onclick={() => (mode = 'menu')}>← Back</button>
+        <span class="grow"></span>
+        <button type="submit" class="primary" disabled={!chapterTarget && !chapterTitle.trim()}>{chapterTarget ? 'Set location' : 'Add chapter'}</button>
+      </footer>
     </form>
   {/if}
 </div>
@@ -138,33 +156,76 @@
     position: fixed;
     z-index: 900;
     transform: translate(-50%, 8px);
+    width: min(20rem, 92vw);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    font-size: 0.9rem;
+  }
+  /* actions: one full-width row each, icons in a column of their own */
+  .menu {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
-    padding: 0.4rem;
-    background: var(--panel);
-    border: 1px solid var(--accent);
-    border-radius: 8px;
-    box-shadow: var(--shadow);
-    width: min(520px, 92vw);
+    padding: 0.25rem;
   }
-  .row,
-  form {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
-    align-items: flex-start;
-  }
-  .rot {
-    font-size: 0.8rem;
-    color: var(--muted);
+  .menu button {
+    display: grid;
+    grid-template-columns: 1.6rem 1fr;
     align-items: center;
+    text-align: left;
+    border: 0;
+    padding: 0.35rem 0.4rem;
   }
-  .rot .on {
+  .menu button:hover,
+  .menu button:focus-visible {
+    background: var(--hover);
+  }
+  .ic {
+    color: var(--muted);
+    text-align: center;
+  }
+  /* forms: labels in one column, fields in the other */
+  form {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.35rem 0.5rem;
+    align-items: center;
+    padding: 0.5rem 0.5rem 0;
+  }
+  form label {
+    color: var(--muted);
+    font-size: 0.85em;
+  }
+  form input,
+  form select {
+    min-width: 0;
+    width: 100%;
+  }
+  footer {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.5rem;
+    border-top: 1px solid var(--line);
+    margin: 0.15rem -0.5rem 0;
+  }
+  .menu + footer {
+    margin: 0;
+  }
+  .grow {
+    flex: 1;
+  }
+  .muted {
+    color: var(--muted);
+    font-size: 0.85em;
+  }
+  .muted.on {
     color: var(--warn);
   }
-  input {
-    flex: 1;
-    min-width: 10em;
+  .primary:not(:disabled) {
+    border-color: var(--accent);
+    background: var(--accent-dim);
   }
 </style>

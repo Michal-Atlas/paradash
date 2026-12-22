@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Toolbar } from 'bits-ui';
   import { app } from '../state/app.svelte';
   import type { PendingSelection } from '../selection';
   import type { Rect } from '../model/types';
@@ -29,6 +30,13 @@
   /** brief confirmation after a Shift+drawn box was added */
   let added = $state('');
   let addedTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const locating = $derived(app.locateChapterId ? app.chapterById.get(app.locateChapterId) : undefined);
+  function flash(msg: string) {
+    added = msg;
+    clearTimeout(addedTimer);
+    addedTimer = setTimeout(() => (added = ''), 2500);
+  }
 
   function pagePoint(el: HTMLElement, ev: PointerEvent) {
     const b = el.getBoundingClientRect();
@@ -64,12 +72,20 @@
     if (r.w < 0.01 || r.h < 0.005) return;
     const anchor = { page: d.page, rects: [r] };
     ev.stopPropagation();
+    // a chapter waiting for its location box (⌖ in the chapter list)
+    const ch = locating;
+    if (ch) {
+      ch.anchors.push(anchor);
+      if (!ch.page) ch.page = d.page;
+      app.locateChapterId = null;
+      app.setCurrent(ch.id);
+      flash(`Location set for ${ch.title}`);
+      return;
+    }
     // Shift: add straight to the entity boxes were last added to
     if (ev.shiftKey && target) {
       app.addBox(target.id, anchor);
-      added = `Added box ${target.anchors.length} to ${target.name}`;
-      clearTimeout(addedTimer);
-      addedTimer = setTimeout(() => (added = ''), 2500);
+      flash(`Added box ${target.anchors.length} to ${target.name}`);
       return;
     }
     const b = d.el.getBoundingClientRect();
@@ -180,14 +196,17 @@
 
 </script>
 
-<div class="toolbar">
-  <button onclick={() => (zoom = Math.max(0.3, zoom - 0.15))} title="Zoom out">−</button>
-  <span>{Math.round(zoom * 100)}%</span>
-  <button onclick={() => (zoom = Math.min(4, zoom + 0.15))} title="Zoom in">+</button>
-  <button onclick={() => (zoom = 1)} title="Fit width">Fit</button>
-  <span class="sep"></span>
-  <label class="pageno" title="Current page — type a number to go there">
-    🗎
+<svelte:window onkeydown={(e) => e.key === 'Escape' && app.locateChapterId && (app.locateChapterId = null)} />
+
+<Toolbar.Root class="bar toolbar" aria-label="PDF">
+  <div class="seg" role="group" aria-label="Zoom">
+    <Toolbar.Button onclick={() => (zoom = Math.max(0.3, zoom - 0.15))} title="Zoom out">−</Toolbar.Button>
+    <span class="zoom">{Math.round(zoom * 100)}%</span>
+    <Toolbar.Button onclick={() => (zoom = Math.min(4, zoom + 0.15))} title="Zoom in">+</Toolbar.Button>
+    <Toolbar.Button onclick={() => (zoom = 1)} title="Fit width">Fit</Toolbar.Button>
+  </div>
+  <label class="seg pageno" title="Current page — type a number to go there">
+    <span>🗎</span>
     <input
       type="number"
       min="1"
@@ -198,14 +217,15 @@
     />
     <span>/ {doc.numPages}</span>
   </label>
-  <span class="sep"></span>
-  {#if app.editing}
+  {#if app.editing && locating}
+    <span class="locating">Draw the location of <b>{locating.title}</b> <button class="icon" title="Stop (Esc)" onclick={() => (app.locateChapterId = null)}>✕</button></span>
+  {:else if app.editing}
     <span class="muted">
       drag to draw a box{#if target}{' · '}<b>Shift</b>+drag adds a box to <b>{target.name}</b>{/if}
     </span>
   {/if}
   {#if added}<span class="added">✓ {added}</span>{/if}
-</div>
+</Toolbar.Root>
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class="scroller"
@@ -231,26 +251,22 @@
 </div>
 
 <style>
-  .toolbar {
-    display: flex;
-    gap: 0.4rem;
-    align-items: center;
+  :global(.toolbar) {
     padding: 0.3rem 0.6rem;
     border-bottom: 1px solid var(--line);
     font-size: 0.85rem;
   }
+  .zoom {
+    min-width: 3.4em;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 0.9em;
+  }
+  .locating {
+    color: var(--chapter);
+  }
   .muted {
     color: var(--muted);
-    margin-left: 0.6rem;
-  }
-  .sep {
-    width: 1px;
-    align-self: stretch;
-    background: var(--line);
-    margin: 0 0.3rem;
-  }
-  .toolbar {
-    flex-wrap: wrap;
   }
   .added {
     color: var(--warn);
@@ -261,14 +277,15 @@
   .scroller.drawing :global(.page) {
     cursor: crosshair;
   }
-  .pageno {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-  }
   .pageno input {
-    width: 4.2em;
-    text-align: right;
+    width: 3.5em;
+  }
+  .pageno > span:first-child {
+    padding-right: 0;
+  }
+  .pageno > input + span {
+    border-left: 0 !important;
+    padding-left: 0.2rem;
   }
   .scroller {
     position: relative;

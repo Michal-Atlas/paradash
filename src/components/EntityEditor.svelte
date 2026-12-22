@@ -58,8 +58,8 @@
       {:else}
         <span class="hint">· Shift+drag on the PDF adds here</span>
       {/if}
-      <button class="small" title="Smaller boxes" onclick={() => layout.zoomBoxes(1 / 1.2)}>A−</button>
-      <button class="small" title="Larger boxes" onclick={() => layout.zoomBoxes(1.2)}>A+</button>
+      <span class="seg" role="group" aria-label="Box size"><button title="Smaller boxes" onclick={() => layout.zoomBoxes(1 / 1.2)}>A−</button>
+      <button title="Larger boxes" onclick={() => layout.zoomBoxes(1.2)}>A+</button></span>
     </legend>
     <EntityBoxes anchors={e.anchors} edit />
   </fieldset>

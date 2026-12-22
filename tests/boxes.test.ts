@@ -29,3 +29,13 @@ describe('entity boxes', () => {
     expect(out).toContain('rects="0.05,0.8,0.3,0.1"');
   });
 });
+
+describe('labels beside a page', () => {
+  it('keeps labels apart and on the page', async () => {
+    const { stackLabels } = await import('../src/lib/pdf/pdf');
+    const r = (a: number[]) => a.map((x) => Math.round(x * 1000) / 1000);
+    expect(r(stackLabels([0.5, 0.2, 0.505], 0.02))).toEqual([0.5, 0.2, 0.52]);
+    expect(r(stackLabels([0.2, 0.5], 0.02))).toEqual([0.2, 0.5]);
+    expect(r(stackLabels([0.99, 0.985, 0.98], 0.02))).toEqual([0.98, 0.96, 0.94]);
+  });
+});

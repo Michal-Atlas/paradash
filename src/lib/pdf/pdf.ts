@@ -190,3 +190,22 @@ export async function outlineToChapters(doc: PDFDocumentProxy, taken: Set<string
     );
   return conv(outline);
 }
+
+/**
+ * Positions for labels beside a page so they don't overlap: each label wants to sit at `ys[i]`
+ * (0..1 of the page height) and needs `step` of height. Labels are pushed down just enough,
+ * and pulled back up if they would run past the bottom. Returns positions in the input order.
+ */
+export function stackLabels(ys: number[], step: number): number[] {
+  const order = ys.map((y, i) => i).sort((a, b) => ys[a] - ys[b] || a - b);
+  const pos = order.map((i) => ys[i]);
+  for (let k = 1; k < pos.length; k++) pos[k] = Math.max(pos[k], pos[k - 1] + step);
+  const last = 1 - step;
+  for (let k = pos.length - 1; k >= 0; k--) {
+    const limit = k === pos.length - 1 ? last : pos[k + 1] - step;
+    if (pos[k] > limit) pos[k] = limit;
+  }
+  const out = new Array<number>(ys.length);
+  order.forEach((i, k) => (out[i] = Math.max(0, pos[k])));
+  return out;
+}

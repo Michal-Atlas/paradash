@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { PDFDocumentProxy } from 'pdfjs-dist';
   import { app } from '../state/app.svelte';
-  import { unionRect } from './pdf';
+  import { stackLabels, unionRect } from './pdf';
   import type { Rect } from '../model/types';
 
   let {
@@ -70,6 +70,10 @@
         .map((a) => ({ e, rects: a.rects, box: unionRect(a.rects), n: e.anchors.indexOf(a) + 1, of: e.anchors.length })),
     ),
   );
+  /** height of one label beside the page, in px (fixed in the CSS below), plus a small gap */
+  const LABEL_STEP = 18;
+  const tagTops = $derived(stackLabels(overlays.map((o) => o.box.y), LABEL_STEP / height));
+  const chapterTagTops = $derived(stackLabels(chapterOverlays.map((o) => o.box.y), LABEL_STEP / height));
 </script>
 
 <div
@@ -92,7 +96,7 @@
     {/each}
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="covtag" style:top="{o.box.y * 100}%" title="Chapter (click to make current)" onclick={() => app.setCurrent(o.c.id)}>
+    <div class="covtag" style:top="{chapterTagTops[i] * 100}%" title="Chapter (click to make current)" onclick={() => app.setCurrent(o.c.id)}>
       § {o.c.title}
     </div>
   {/each}
@@ -115,7 +119,7 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
       class="ovtag"
-      style:top="{o.box.y * 100}%"
+      style:top="{tagTops[i] * 100}%"
       onmouseenter={(ev) => app.showHover(o.e.id, ev.currentTarget)}
       onmouseleave={() => app.hideHover()}
       onclick={() => app.openEntity(o.e.id)}
@@ -161,6 +165,11 @@
   .cov.cur {
     border-style: solid;
     background: color-mix(in srgb, var(--chapter) 6%, transparent);
+  }
+  .covtag,
+  .ovtag {
+    height: 16px;
+    line-height: 14px;
   }
   .covtag {
     position: absolute;
