@@ -174,7 +174,63 @@
     if (restoring) return;
     place = readPos() ?? place;
     page = currentPage();
+    remember();
   }
+
+  // ------------------------------------------------------------ remembering the place across reloads
+  // Only the last PDF's place is kept, identified by its fingerprint.
+  const PLACE_KEY = 'paradash:pdf-place';
+  type Saved = { pdf: string; page: number; frac: number; zoom: number };
+  const fingerprint = $derived(doc.fingerprints[0] ?? '');
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  /** whether this PDF's saved place was applied yet; nothing is saved before, so it isn't overwritten */
+  let restoredFor = '';
+  function remember() {
+    if (restoredFor !== fingerprint) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      if (!place || restoredFor !== fingerprint) return;
+      const s: Saved = { pdf: fingerprint, ...place, zoom };
+      try {
+        localStorage.setItem(PLACE_KEY, JSON.stringify(s));
+      } catch {
+        // storage full or disabled: the place just isn't remembered
+      }
+    }, 300);
+  }
+  function savedPlace(): Saved | null {
+    try {
+      const s = JSON.parse(localStorage.getItem(PLACE_KEY) ?? 'null');
+      return s && s.pdf === fingerprint && typeof s.page === 'number' ? s : null;
+    } catch {
+      return null;
+    }
+  }
+  $effect(() => {
+    void zoom;
+    remember();
+  });
+  $effect(() => {
+    const fp = fingerprint;
+    if (!scroller || !sizes.length || restoredFor === fp) return;
+    const s = savedPlace();
+    if (!s) {
+      restoredFor = fp;
+      return;
+    }
+    restoring = true;
+    zoom = Math.min(4, Math.max(0.3, s.zoom || 1));
+    // wait for the pages to take their size at that zoom, then scroll there
+    tick().then(() =>
+      requestAnimationFrame(() => {
+        restorePos(s);
+        place = { page: s.page, frac: s.frac };
+        page = currentPage();
+        restoredFor = fp;
+        requestAnimationFrame(() => (restoring = false));
+      }),
+    );
+  });
   // Resizing the pane or zooming changes every page's height; keep the same spot in view.
   $effect.pre(() => {
     void scale;
