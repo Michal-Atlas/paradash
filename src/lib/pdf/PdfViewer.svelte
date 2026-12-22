@@ -3,19 +3,20 @@
   import type { PendingSelection } from '../selection';
   import type { Rect } from '../model/types';
   import PdfPage from './PdfPage.svelte';
-  import { ocrTextIn } from './ocr';
-  import { mergeRects } from './lines';
 
   let { onselect }: { onselect: (s: PendingSelection | null) => void } = $props();
 
   const doc = $derived(app.pdf!);
   let sizes = $state<{ w: number; h: number }[]>([]);
   let scroller = $state<HTMLDivElement>();
+  /** width of the scroller; kept while the PDF pane is hidden (it measures 0 then) */
+  let measuredW = $state(0);
   let containerW = $state(800);
+  $effect(() => {
+    if (measuredW > 0) containerW = measuredW;
+  });
   let zoom = $state(1); // multiplier on fit-width
   let visible = $state<Set<number>>(new Set());
-  /** 'box': dragging draws a rectangle (also available any time with Alt+drag). */
-  let tool = $state<'text' | 'box'>('text');
   let drag = $state<{ page: number; el: HTMLElement; x0: number; y0: number; x1: number; y1: number } | null>(null);
   const draftRect = (d: NonNullable<typeof drag>): Rect => ({
     x: Math.min(d.x0, d.x1),
@@ -23,13 +24,10 @@
     w: Math.abs(d.x1 - d.x0),
     h: Math.abs(d.y1 - d.y0),
   });
-  const anyScanned = $derived(app.scannedPages.size > 0);
-  const ocrCount = $derived(Object.keys(app.ocr).length);
-
-  // scanned documents: default to the box tool until OCR provides text
-  $effect(() => {
-    if (anyScanned && !ocrCount) tool = 'box';
-  });
+  const target = $derived(app.entity(app.boxTargetId));
+  /** brief confirmation after a Shift+drawn box was added */
+  let added = $state('');
+  let addedTimer: ReturnType<typeof setTimeout> | undefined;
 
   function pagePoint(el: HTMLElement, ev: PointerEvent) {
     const b = el.getBoundingClientRect();
@@ -40,7 +38,7 @@
   }
 
   function onpointerdown(ev: PointerEvent) {
-    if (ev.button !== 0 || !(tool === 'box' || ev.altKey)) return;
+    if (ev.button !== 0) return;
     const el = (ev.target as HTMLElement).closest<HTMLElement>('.page');
     if (!el || (ev.target as HTMLElement).closest('.ovtag, .covtag')) return;
     ev.preventDefault();
@@ -63,16 +61,23 @@
     drag = null;
     const r = draftRect(d);
     if (r.w < 0.01 || r.h < 0.005) return;
-    const ocr = app.ocr[d.page];
+    const anchor = { kind: 'pdf' as const, page: d.page, rects: [r] };
+    ev.stopPropagation();
+    // Shift: add straight to the entity boxes were last added to
+    if (ev.shiftKey && target) {
+      app.addBox(target.id, anchor);
+      added = `Added box ${target.anchors.length} to ${target.name}`;
+      clearTimeout(addedTimer);
+      addedTimer = setTimeout(() => (added = ''), 2500);
+      return;
+    }
     const b = d.el.getBoundingClientRect();
     onselect({
-      text: ocr ? ocrTextIn(ocr, r) : '',
-      anchor: { kind: 'pdf', page: d.page, rects: [r] },
+      text: '',
+      anchor,
       x: b.left + (r.x + r.w / 2) * b.width,
       y: Math.min(b.top + (r.y + r.h) * b.height, window.innerHeight - 160),
-      box: true,
     });
-    ev.stopPropagation();
   }
 
   $effect(() => {
@@ -129,55 +134,6 @@
     return 1;
   }
 
-  // ------------------------------------------------------------ selection & mentions
-
-  function onmouseup(ev: MouseEvent) {
-    if (tool === 'box' || ev.altKey) return;
-    const target = ev.target as HTMLElement;
-    setTimeout(() => {
-      const sel = window.getSelection();
-      if (!sel || sel.isCollapsed || !sel.rangeCount) {
-        const m = target.closest<HTMLElement>('.pmention');
-        if (m?.dataset.entity) app.openEntity(m.dataset.entity);
-        return;
-      }
-      const range = sel.getRangeAt(0);
-      const startEl = (range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement) as Element;
-      const pageEl = startEl?.closest<HTMLElement>('.page');
-      if (!pageEl || !scroller?.contains(pageEl)) return;
-      // OCR words are separate positioned spans; the selection's rendered text would drop the
-      // spaces between them, so read the DOM text (which has explicit separators) instead.
-      const inOcr = !!startEl.closest('.ocrLayer');
-      const text = inOcr ? range.toString().replace(/[ \t]*\n[ \t]*/g, ' ') : sel.toString();
-      if (!text.trim()) return;
-      const pb = pageEl.getBoundingClientRect();
-      const rects = mergeRects(
-        Array.from(range.getClientRects())
-          .filter((r) => r.top < pb.bottom && r.bottom > pb.top)
-          .map((r) => ({
-            x: (Math.max(r.left, pb.left) - pb.left) / pb.width,
-            y: (r.top - pb.top) / pb.height,
-            w: (Math.min(r.right, pb.right) - Math.max(r.left, pb.left)) / pb.width,
-            h: r.height / pb.height,
-          })),
-      );
-      const box = range.getBoundingClientRect();
-      onselect({
-        text,
-        anchor: { kind: 'pdf', page: Number(pageEl.dataset.page), rects },
-        x: box.left + box.width / 2,
-        y: Math.min(box.bottom, window.innerHeight - 80),
-      });
-    });
-  }
-
-  function onmouseover(ev: MouseEvent) {
-    const m = (ev.target as HTMLElement).closest<HTMLElement>('.pmention');
-    if (m?.dataset.entity) app.showHover(m.dataset.entity, m);
-  }
-  function onmouseout(ev: MouseEvent) {
-    if ((ev.target as HTMLElement).closest('.pmention')) app.hideHover();
-  }
 </script>
 
 <div class="toolbar">
@@ -186,30 +142,16 @@
   <button onclick={() => (zoom = Math.min(4, zoom + 0.15))} title="Zoom in">+</button>
   <button onclick={() => (zoom = 1)} title="Fit width">Fit</button>
   <span class="sep"></span>
-  <button class:on={tool === 'text'} onclick={() => (tool = 'text')} title="Select text (needs embedded text or OCR)">𝐓 Text</button>
-  <button class:on={tool === 'box'} onclick={() => (tool = 'box')} title="Draw a box (or Alt+drag in text mode)">▭ Box</button>
-  <span class="sep"></span>
-  {#if app.ocrJob}
-    <span class="ocr">OCR page {app.ocrJob.page ?? '…'} / {app.ocrJob.total}</span>
-    <progress max={app.ocrJob.total} value={app.ocrJob.done}></progress>
-    <button onclick={() => app.cancelOcr()}>Stop</button>
-  {:else}
-    <button onclick={() => app.ocrAll()} disabled={!!app.linkJob} title="Recognise text on scanned pages so names get linked and text can be selected">
-      OCR scanned pages{ocrCount ? ` (${ocrCount} done)` : ''}
-    </button>
-  {/if}
-  <span class="muted">{doc.numPages} pages{anyScanned && !ocrCount ? ' · scanned: draw boxes or run OCR' : ''}</span>
+  <span class="muted">
+    {doc.numPages} pages · drag to draw a box{#if target}{' · '}<b>Shift</b>+drag adds a box to <b>{target.name}</b>{/if}
+  </span>
+  {#if added}<span class="added">✓ {added}</span>{/if}
 </div>
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<!-- svelte-ignore a11y_mouse_events_have_key_events -->
 <div
   class="scroller"
-  class:boxmode={tool === 'box'}
   bind:this={scroller}
-  bind:clientWidth={containerW}
-  {onmouseup}
-  {onmouseover}
-  {onmouseout}
+  bind:clientWidth={measuredW}
   {onpointerdown}
   {onpointermove}
   {onpointerup}
@@ -249,14 +191,11 @@
   .toolbar {
     flex-wrap: wrap;
   }
-  progress {
-    width: 6rem;
+  .added {
+    color: var(--warn);
   }
-  .scroller.boxmode :global(.page),
-  .scroller.boxmode :global(.textLayer span) {
+  .scroller :global(.page) {
     cursor: crosshair;
-  }
-  .scroller.boxmode :global(.textLayer) {
     user-select: none;
   }
   .scroller {

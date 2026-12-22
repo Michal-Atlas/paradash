@@ -24,8 +24,6 @@ export interface Chapter {
   /** Where the chapter's text lives in the source (boxes on PDF pages or text ranges). */
   anchors: Anchor[];
   children: Chapter[];
-  /** 'auto' when created by document analysis (so a re-run or "remove auto-detected" can manage it). */
-  origin?: 'auto';
 }
 
 export interface ChoiceOption {
@@ -62,7 +60,6 @@ export interface Entity {
   variants: Variant[];
   anchors: Anchor[];
   notes: string;
-  origin?: 'auto';
 }
 
 export interface Source {
@@ -71,26 +68,6 @@ export interface Source {
   sha256?: string;
   /** Pasted text (only when kind === 'text'). */
   text?: string;
-}
-
-/** Settings for automatic links (see src/lib/analysis/links.ts). */
-export interface AnalysisSettings {
-  /** first page to look at (1-based) */
-  start: number;
-  /** last page; undefined = last page */
-  end?: number;
-  /** a line this many times larger than body text is a heading */
-  headingFactor: number;
-  /** a word with strokes this many times thicker than the page's typical word is bold */
-  boldFactor: number;
-  /** also treat Paranoia-style names (Name-R-ABC-1) as link targets */
-  names: boolean;
-  /** term keys the user switched off */
-  ignore: string[];
-}
-
-export function defaultAnalysis(): AnalysisSettings {
-  return { start: 1, headingFactor: 1.25, boldFactor: 1.45, names: true, ignore: [] };
 }
 
 export interface Session {
@@ -107,7 +84,6 @@ export interface Adventure {
   choices: Choice[];
   entities: Entity[];
   session: Session;
-  analysis?: AnalysisSettings;
 }
 
 export function emptyAdventure(): Adventure {

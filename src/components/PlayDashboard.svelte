@@ -4,6 +4,7 @@
   import EntityCard from './EntityCard.svelte';
   import ChoicesPanel from './ChoicesPanel.svelte';
   import AnchorPreview from './AnchorPreview.svelte';
+  import { layout } from '../lib/state/layout.svelte';
 
   const cur = $derived(app.adv.session.current ? app.chapterById.get(app.adv.session.current) : undefined);
   const pinned = $derived(app.adv.entities.filter((e) => e.pinned));
@@ -28,11 +29,13 @@
     {#if cur && (cur.anchors.length || cur.page)}
       <button class="icon" title="Show in document" onclick={() => app.goToChapter(cur.id)}>⤴</button>
     {/if}
+    <button class="icon" title="Smaller boxes" onclick={() => layout.zoomBoxes(1 / 1.2)}>A−</button>
+    <button class="icon" title="Larger boxes" onclick={() => layout.zoomBoxes(1.2)}>A+</button>
   </header>
   {#if cur?.anchors.length}
     <details class="chsrc" open>
-      <summary>Chapter text</summary>
-      {#each cur.anchors as a, i (i)}<AnchorPreview anchor={a} maxW={460} maxH={360} />{/each}
+      <summary>Chapter location</summary>
+      <div class="chboxes">{#each cur.anchors as a, i (i)}<AnchorPreview anchor={a} maxW={900} maxH={600} showPage={false} />{/each}</div>
     </details>
   {/if}
   <ChoicesPanel />
@@ -70,6 +73,11 @@
     color: var(--muted);
     font-size: 0.8rem;
     cursor: pointer;
+  }
+  .chboxes {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
   .n {
     color: var(--muted);
