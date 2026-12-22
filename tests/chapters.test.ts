@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flattenChapters, indentChapter, moveChapterTo, outdentChapter } from '../src/lib/model/conditions';
+import { flattenChapters, moveChapterTo } from '../src/lib/model/conditions';
 import type { Chapter } from '../src/lib/model/types';
 import { parseAdventure, serializeAdventure } from '../src/lib/model/xml';
 import { rotatedSize } from '../src/lib/pdf/pdf';
@@ -28,15 +28,6 @@ describe('moving chapters', () => {
     expect(moveChapterTo(t, 'a', 'a1', 'inside')).toBe(false);
     expect(moveChapterTo(t, 'a', 'a', 'after')).toBe(false);
     expect(shape(t)).toBe('a .a1 .a2 b c');
-  });
-
-  it('indents under the chapter above and outdents after the parent', () => {
-    const t = tree();
-    expect(indentChapter(t, 'b')).toBe(true);
-    expect(shape(t)).toBe('a .a1 .a2 .b c');
-    expect(indentChapter(t, 'a1')).toBe(false);
-    expect(outdentChapter(t, 'a1')).toBe(true);
-    expect(shape(t)).toBe('a .a2 .b a1 c');
   });
 });
 

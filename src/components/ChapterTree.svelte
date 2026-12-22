@@ -16,10 +16,10 @@
     ),
   );
 
-  function add(parent?: string) {
-    const t = parent ? prompt('Subchapter title?') : newTitle.trim();
+  function add() {
+    const t = newTitle.trim();
     if (!t) return;
-    app.addChapter(t, parent);
+    app.addChapter(t);
     newTitle = '';
   }
 
@@ -85,7 +85,7 @@
       {:else}No chapters yet. Switch to edit mode to add some.{/if}
     </p>
   {:else if editing}
-    <p class="hint small">Drag a chapter by its ⠿ handle onto another to make it a subchapter, or onto a row's top or bottom edge to move it there. Draw a box on the PDF and pick “Chapter location…” to tie a chapter to the document.</p>
+    <p class="hint small">Drag a chapter by its ⠿ handle onto another to make it a subchapter, or onto a row's top or bottom edge to move it there. ⌖ then draw a box on the PDF to mark where the chapter is; ⌀ removes it.</p>
   {:else}
     <p class="hint small">Click a chapter to play it; double-click to jump to it in the PDF.</p>
   {/if}
@@ -115,18 +115,19 @@
             onpointerup={() => (armed = null)}>⠿</span
           >
           <input class="title" bind:value={c.title} onfocus={() => app.setCurrent(c.id)} />
-          <span class="tools">
-          <input class="page" type="number" min="1" placeholder="p." bind:value={c.page} title="PDF page" />
-          <button class="icon" title="Move up" onclick={() => app.moveChapter(c.id, -1)}>↑</button>
-          <button class="icon" title="Move down" onclick={() => app.moveChapter(c.id, 1)}>↓</button>
-          <button class="icon" title="Make it a subchapter of the chapter above" onclick={() => app.indentChapter(c.id)}>→</button>
-          {#if f.depth}<button class="icon" title="Move it out of its parent chapter" onclick={() => app.outdentChapter(c.id)}>←</button>{/if}
-          <button class="icon" title="Add subchapter" onclick={() => add(c.id)}>＋</button>
-          {#if c.anchors.length}
-            <button class="icon" title="Forget this chapter's location{c.anchors.length > 1 ? 's' : ''} in the document" onclick={() => (c.anchors = [])}>⌖✕</button>
-          {/if}
-          <button class="icon danger" title="Delete" onclick={() => confirm(`Delete chapter “${c.title}” and its subchapters?`) && app.removeChapter(c.id)}>✕</button>
-          </span>
+          <button
+            class="icon"
+            class:on={app.locateChapterId === c.id}
+            title={app.locateChapterId === c.id ? 'Drawing a location box for this chapter (click again or Esc to stop)' : 'Draw a box on the PDF for this chapter’s location'}
+            onclick={() => (app.locateChapterId = app.locateChapterId === c.id ? null : c.id)}>⌖{#if c.anchors.length > 1}<sub>{c.anchors.length}</sub>{/if}</button
+          >
+          <button
+            class="icon"
+            disabled={!c.anchors.length}
+            title={c.anchors.length ? `Remove the location box${c.anchors.length > 1 ? 'es' : ''}` : 'No location box'}
+            onclick={() => (c.anchors = [])}>⌀</button
+          >
+          <button class="icon danger" title="Delete chapter" onclick={() => confirm(`Delete chapter “${c.title}” and its subchapters?`) && app.removeChapter(c.id)}>✕</button>
         {:else}
           <button
             class="ch"
@@ -251,25 +252,18 @@
   .title {
     flex: 1;
     min-width: 0;
+    border-color: transparent;
+    background: transparent;
   }
-  li:has(.tools) {
-    flex-wrap: wrap;
+  .title:hover,
+  .title:focus {
+    border-color: var(--line);
   }
-  /* a chapter's editing tools: on a second line, shown for the current chapter or while pointing at / typing in it */
-  .tools {
-    display: none;
-    flex-basis: 100%;
-    gap: 0.1rem;
-    align-items: center;
-    padding: 0.1rem 0 0.3rem 1.2rem;
+  li.current .title {
+    border-color: var(--accent);
   }
-  li:hover .tools,
-  li:focus-within .tools,
-  li.current .tools {
-    display: flex;
-  }
-  .page {
-    width: 3.5em;
+  sub {
+    font-size: 0.6em;
   }
   .hint {
     color: var(--muted);

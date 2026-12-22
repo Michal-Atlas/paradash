@@ -1,4 +1,4 @@
-import { flattenChapters, indentChapter, inPlay, moveById, moveChapterTo, outdentChapter, type DropPlace } from '../model/conditions';
+import { flattenChapters, inPlay, moveById, moveChapterTo, type DropPlace } from '../model/conditions';
 import { emptyAdventure, newEntity, type Adventure, type Anchor, type Chapter, type Entity } from '../model/types';
 import { parseAdventure, serializeAdventure } from '../model/xml';
 import { openPdf, outlineToChapters, slugify, type PDFDocumentProxy } from '../pdf/pdf';
@@ -57,6 +57,8 @@ class AppState {
 
   /** entity that Shift+drawn boxes are added to (the last one a box was added to or created for) */
   boxTargetId = $state<string | null>(null);
+  /** a chapter whose location the next box drawn on the PDF becomes */
+  locateChapterId = $state<string | null>(null);
 
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -207,30 +209,9 @@ class AppState {
     if (this.adv.session.current === id) this.adv.session.current = undefined;
   }
 
-  moveChapter(id: string, delta: -1 | 1) {
-    const visit = (list: Chapter[]): boolean => {
-      const i = list.findIndex((c) => c.id === id);
-      if (i >= 0) {
-        const j = i + delta;
-        if (j >= 0 && j < list.length) [list[i], list[j]] = [list[j], list[i]];
-        return true;
-      }
-      return list.some((c) => visit(c.children));
-    };
-    visit(this.adv.chapters);
-  }
-
   /** Drag and drop in the chapter list; `inside` makes it a subchapter of `target`. */
   dropChapter(id: string, target: string, where: DropPlace): boolean {
     return moveChapterTo(this.adv.chapters, id, target, where);
-  }
-
-  indentChapter(id: string) {
-    indentChapter(this.adv.chapters, id);
-  }
-
-  outdentChapter(id: string) {
-    outdentChapter(this.adv.chapters, id);
   }
 
   setCurrent(id: string | undefined) {

@@ -30,6 +30,13 @@
   let added = $state('');
   let addedTimer: ReturnType<typeof setTimeout> | undefined;
 
+  const locating = $derived(app.locateChapterId ? app.chapterById.get(app.locateChapterId) : undefined);
+  function flash(msg: string) {
+    added = msg;
+    clearTimeout(addedTimer);
+    addedTimer = setTimeout(() => (added = ''), 2500);
+  }
+
   function pagePoint(el: HTMLElement, ev: PointerEvent) {
     const b = el.getBoundingClientRect();
     return {
@@ -64,12 +71,20 @@
     if (r.w < 0.01 || r.h < 0.005) return;
     const anchor = { page: d.page, rects: [r] };
     ev.stopPropagation();
+    // a chapter waiting for its location box (⌖ in the chapter list)
+    const ch = locating;
+    if (ch) {
+      ch.anchors.push(anchor);
+      if (!ch.page) ch.page = d.page;
+      app.locateChapterId = null;
+      app.setCurrent(ch.id);
+      flash(`Location set for ${ch.title}`);
+      return;
+    }
     // Shift: add straight to the entity boxes were last added to
     if (ev.shiftKey && target) {
       app.addBox(target.id, anchor);
-      added = `Added box ${target.anchors.length} to ${target.name}`;
-      clearTimeout(addedTimer);
-      addedTimer = setTimeout(() => (added = ''), 2500);
+      flash(`Added box ${target.anchors.length} to ${target.name}`);
       return;
     }
     const b = d.el.getBoundingClientRect();
@@ -180,6 +195,8 @@
 
 </script>
 
+<svelte:window onkeydown={(e) => e.key === 'Escape' && app.locateChapterId && (app.locateChapterId = null)} />
+
 <div class="toolbar">
   <button onclick={() => (zoom = Math.max(0.3, zoom - 0.15))} title="Zoom out">−</button>
   <span>{Math.round(zoom * 100)}%</span>
@@ -199,7 +216,9 @@
     <span>/ {doc.numPages}</span>
   </label>
   <span class="sep"></span>
-  {#if app.editing}
+  {#if app.editing && locating}
+    <span class="locating">Draw the location of <b>{locating.title}</b> <button class="icon" title="Stop (Esc)" onclick={() => (app.locateChapterId = null)}>✕</button></span>
+  {:else if app.editing}
     <span class="muted">
       drag to draw a box{#if target}{' · '}<b>Shift</b>+drag adds a box to <b>{target.name}</b>{/if}
     </span>
@@ -238,6 +257,9 @@
     padding: 0.3rem 0.6rem;
     border-bottom: 1px solid var(--line);
     font-size: 0.85rem;
+  }
+  .locating {
+    color: var(--chapter);
   }
   .muted {
     color: var(--muted);

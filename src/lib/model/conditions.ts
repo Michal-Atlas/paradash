@@ -68,22 +68,6 @@ export function moveChapterTo(chapters: Chapter[], id: string, target: string, w
   return true;
 }
 
-/** Makes a chapter a sibling following its parent (one level up). */
-export function outdentChapter(chapters: Chapter[], id: string): boolean {
-  const f = flattenChapters(chapters).find((x) => x.chapter.id === id);
-  const parent = f?.path.at(-1);
-  return parent ? moveChapterTo(chapters, id, parent, 'after') : false;
-}
-
-/** Makes a chapter the last subchapter of the chapter just above it at the same level. */
-export function indentChapter(chapters: Chapter[], id: string): boolean {
-  const f = flattenChapters(chapters).find((x) => x.chapter.id === id);
-  if (!f) return false;
-  const siblings = f.path.length ? findChapter(chapters, f.path.at(-1)!)!.children : chapters;
-  const i = siblings.findIndex((c) => c.id === id);
-  return i > 0 ? moveChapterTo(chapters, id, siblings[i - 1].id, 'inside') : false;
-}
-
 /** Moves the item with `id` just before or after the one with `target` (keeping everything else in order). */
 export function moveById<T extends { id: string }>(list: T[], id: string, target: string, where: 'before' | 'after'): boolean {
   if (id === target) return false;
