@@ -104,13 +104,21 @@
           <!-- svelte-ignore a11y_no_static_element_interactions -->
           <span class="handle" title="Drag to reorder" onpointerdown={() => (armed = e.id)} onpointerup={() => (armed = null)}>⠿</span>
         {/if}
-        <button onclick={() => (app.closeHovers(), (app.selectedEntityId = e.id))} onmouseenter={(ev) => app.showHover(e.id, ev.currentTarget)} onmouseleave={() => app.hideHover()}>
+        <button onclick={() => (app.closeHovers(), (app.selectedEntityId = e.id))}>
           <EntityBadge entity={e} />
           <span class="nm">{e.name}</span>
           {#if e.pinned}<span>📌</span>{/if}
           {#if e.anchors.length}<span class="boxn" title="Boxes">{e.anchors.length}▭</span>{/if}
           <span class="chs">{e.chapters.map((c) => app.chapterById.get(c)?.title ?? c).join(', ')}</span>
         </button>
+        <!-- only this icon opens the hover card, so moving down the list doesn't open cards on the way -->
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <span
+          class="peek"
+          title="Point here to preview"
+          onmouseenter={(ev) => app.showHover(e.id, ev.currentTarget)}
+          onmouseleave={() => app.hideHover()}>👁</span
+        >
       </li>
     {:else}
       <li class="hint">
@@ -156,6 +164,19 @@
   }
   li.drop-after {
     border-bottom-color: var(--accent);
+  }
+  .peek {
+    flex: none;
+    padding: 0.2rem 0.45rem;
+    cursor: help;
+    opacity: 0.35;
+    font-size: 0.85em;
+  }
+  li:hover .peek {
+    opacity: 0.8;
+  }
+  .peek:hover {
+    opacity: 1;
   }
   .handle {
     cursor: grab;
