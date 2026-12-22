@@ -28,8 +28,8 @@
     {#if cur && (cur.anchors.length || cur.page)}
       <button class="icon" title="Show in document" onclick={() => app.goToChapter(cur.id)}>⤴</button>
     {/if}
-    <button class="icon" title="Smaller boxes" onclick={() => layout.zoomBoxes(1 / 1.2)}>A−</button>
-    <button class="icon" title="Larger boxes" onclick={() => layout.zoomBoxes(1.2)}>A+</button>
+    <span class="seg" role="group" aria-label="Box size"><button title="Smaller boxes" onclick={() => layout.zoomBoxes(1 / 1.2)}>A−</button>
+    <button title="Larger boxes" onclick={() => layout.zoomBoxes(1.2)}>A+</button></span>
   </header>
   {#if cur?.anchors.length}
     <details class="chsrc" open>

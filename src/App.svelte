@@ -13,11 +13,11 @@
   import HoverStack from './components/HoverStack.svelte';
   import BoxViewer from './components/BoxViewer.svelte';
   import SelectionPopover from './components/SelectionPopover.svelte';
+  import { Toolbar, DropdownMenu } from 'bits-ui';
 
   let pending = $state<PendingSelection | null>(null);
   let fileInput = $state<HTMLInputElement>();
   let busy = $state(false);
-  let menuOpen = $state(false);
 
   onMount(() => {
     app.init();
@@ -63,6 +63,10 @@
     ['source', 'PDF', '▤'],
     ['panel', 'Entities & play', '▦'],
   ];
+  const shownPanes = $derived(PANES.map(([p]) => p).filter((p) => layout.show[p]));
+  function setPanes(v: string[]) {
+    for (const [p] of PANES) if (layout.show[p] !== v.includes(p)) layout.toggle(p);
+  }
   /** the pane that takes the remaining width */
   const flexPane = $derived<Pane>(layout.show.source ? 'source' : layout.show.panel ? 'panel' : 'chapters');
   let mainW = $state(1200);
@@ -105,25 +109,37 @@
   <span class="logo" title="Paradash — The Computer is your friend">Paradash</span>
   <input class="title" bind:value={app.adv.title} readonly={!app.editing} aria-label="Adventure title" />
   <span class="spacer"></span>
-  <span class="mode" role="group" aria-label="Mode">
-    <button class:on={!app.editing} onclick={() => (app.editing = false)} title="Play mode: editing controls are hidden">▶ Play</button>
-    <button class:on={app.editing} onclick={() => (app.editing = true)} title="Edit mode: draw boxes, edit chapters and entities">✎ Edit</button>
-  </span>
-  <span class="panes" role="group" aria-label="Panes">
-    {#each PANES as [p, label, icon] (p)}
-      <button class:on={layout.show[p]} onclick={() => layout.toggle(p)} title="{layout.show[p] ? 'Hide' : 'Show'} {label}">{icon} {label}</button>
-    {/each}
-  </span>
   <input bind:this={fileInput} type="file" accept=".xml,.pdf,application/pdf" multiple hidden onchange={(e) => openFiles(e.currentTarget.files)} />
-  <button onclick={() => fileInput?.click()} disabled={busy} title="Open a PDF or an adventure XML file (or drop it on the page)">{busy ? '…' : 'Open'}</button>
-  <button onclick={exportXml} title="Download adventure XML">Export</button>
-  <details class="menu" bind:open={menuOpen}>
-    <summary>⋯</summary>
-    <div>
-      <button onclick={() => ((menuOpen = false), reset(false))}>New empty adventure</button>
-      <button onclick={() => ((menuOpen = false), reset(true))}>Load sample adventure</button>
+  <Toolbar.Root class="bar" aria-label="Paradash">
+    <Toolbar.Group
+      class="seg"
+      type="single"
+      aria-label="Mode"
+      value={app.editing ? 'edit' : 'play'}
+      onValueChange={(v: string) => v && (app.editing = v === 'edit')}
+    >
+      <Toolbar.GroupItem value="play" title="Play mode: editing controls are hidden">▶ Play</Toolbar.GroupItem>
+      <Toolbar.GroupItem value="edit" title="Edit mode: draw boxes, edit chapters and entities">✎ Edit</Toolbar.GroupItem>
+    </Toolbar.Group>
+    <Toolbar.Group class="seg" type="multiple" aria-label="Panes" value={shownPanes} onValueChange={setPanes}>
+      {#each PANES as [p, label, icon] (p)}
+        <Toolbar.GroupItem value={p} title="{layout.show[p] ? 'Hide' : 'Show'} {label}">{icon} {label}</Toolbar.GroupItem>
+      {/each}
+    </Toolbar.Group>
+    <div class="seg" role="group" aria-label="File">
+      <Toolbar.Button onclick={() => fileInput?.click()} disabled={busy} title="Open a PDF or an adventure XML file (or drop it on the page)">{busy ? '…' : 'Open'}</Toolbar.Button>
+      <Toolbar.Button onclick={exportXml} title="Download adventure XML">Export</Toolbar.Button>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger title="More">
+          {#snippet child({ props })}<Toolbar.Button {...props}>⋯</Toolbar.Button>{/snippet}
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content class="dropdown" align="end" sideOffset={4}>
+          <DropdownMenu.Item class="item" onSelect={() => reset(false)}>New empty adventure</DropdownMenu.Item>
+          <DropdownMenu.Item class="item" onSelect={() => reset(true)}>Load sample adventure</DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
     </div>
-  </details>
+  </Toolbar.Root>
 </header>
 
 {#if app.error}
@@ -196,8 +212,10 @@
     background: var(--bg);
   }
   /* the header stays quiet (grey) until the pointer is on it */
-  .top:not(:hover) :is(.logo, button:not(.on), summary) {
+  .top:not(:hover) .logo {
     color: var(--muted);
+  }
+  .top:not(:hover) :global(.seg) {
     border-color: transparent;
   }
   .logo {
@@ -218,30 +236,6 @@
   }
   .spacer {
     flex: 1;
-  }
-  .menu {
-    position: relative;
-  }
-  .menu summary {
-    list-style: none;
-    cursor: pointer;
-    padding: 0.25rem 0.6rem;
-    border: 1px solid var(--line);
-    border-radius: 4px;
-  }
-  .menu > div {
-    position: absolute;
-    right: 0;
-    top: 110%;
-    z-index: 50;
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    padding: 0.3rem;
-    border-radius: 6px;
-    white-space: nowrap;
   }
   .banner {
     padding: 0.4rem 0.75rem;
@@ -304,43 +298,6 @@
   }
   :global(body.resizing) :global(canvas) {
     pointer-events: none;
-  }
-  .panes,
-  .mode {
-    display: flex;
-  }
-  .mode button {
-    border-radius: 0;
-    margin-left: -1px;
-    color: var(--muted);
-  }
-  .mode button:first-child {
-    border-radius: 4px 0 0 4px;
-  }
-  .mode button:last-child {
-    border-radius: 0 4px 4px 0;
-  }
-  .mode button.on {
-    color: var(--on-accent);
-    background: var(--accent);
-    border-color: var(--accent);
-    font-weight: 600;
-  }
-  .panes button {
-    border-radius: 0;
-    margin-left: -1px;
-    color: var(--muted);
-    font-size: 0.85rem;
-  }
-  .panes button:first-child {
-    border-radius: 4px 0 0 4px;
-  }
-  .panes button:last-child {
-    border-radius: 0 4px 4px 0;
-  }
-  .panes button.on {
-    color: var(--fg);
-    background: var(--hover);
   }
   .empty {
     flex: 1;
