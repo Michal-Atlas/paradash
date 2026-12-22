@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { TextLayer, type PDFDocumentProxy } from 'pdfjs-dist';
+  import type { PDFDocumentProxy } from 'pdfjs-dist';
   import { app } from '../state/app.svelte';
-  import { highlightMentions } from './textLayer';
   import { unionRect } from './pdf';
   import type { Rect } from '../model/types';
 
@@ -23,46 +22,14 @@
     draft?: Rect | null;
   } = $props();
 
-  let ocrDiv = $state<HTMLDivElement>();
-  const typeOf = (id: string) => app.entityById.get(id)?.type;
-  const preview = $derived(
-    (app.previewAnchors ?? []).flatMap((a) => (a.kind === 'pdf' && a.page === pageNo ? a.rects : [])),
-  );
-  const termLinks = $derived(app.termLinksByPage[pageNo] ?? []);
-  const ocr = $derived(app.ocr[pageNo]);
-  const scanned = $derived(app.scannedPages.has(pageNo));
-
-  /** Stretch an OCR word span horizontally so its (invisible) text covers the word in the scan. */
-  function fit(el: HTMLElement, w: { w: number; h: number; width: number; height: number }) {
-    const apply = (w: { w: number; h: number; width: number; height: number }) => {
-      el.style.fontSize = `${w.h * w.height * 0.9}px`;
-      el.style.transform = '';
-      const natural = el.offsetWidth;
-      if (natural > 0) el.style.transform = `scaleX(${(w.w * w.width) / natural})`;
-    };
-    apply(w);
-    return { update: apply };
-  }
-
-  $effect(() => {
-    // re-highlight mentions in the OCR layer whenever words or names change
-    ocr;
-    width;
-    const m = app.matcher;
-    if (ocrDiv) highlightMentions(Array.from(ocrDiv.querySelectorAll<HTMLElement>('span.ow')), m, typeOf);
-  });
-
   let canvas = $state<HTMLCanvasElement>();
-  let textDiv = $state<HTMLDivElement>();
-  let textDivs = $state.raw<HTMLElement[]>([]);
   let renderedScale = 0;
 
   $effect(() => {
-    if (!visible || !canvas || !textDiv) return;
+    if (!visible || !canvas) return;
     if (renderedScale === scale) return;
     let cancelled = false;
     const c = canvas;
-    const t = textDiv;
     (async () => {
       const page = await doc.getPage(pageNo);
       const vp = page.getViewport({ scale });
@@ -71,14 +38,7 @@
       c.height = Math.floor(vp.height * dpr);
       const task = page.render({ canvas: c, viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined });
       await task.promise;
-      if (cancelled) return;
-      t.replaceChildren();
-      const tl = new TextLayer({ textContentSource: page.streamTextContent(), container: t, viewport: vp });
-      await tl.render();
-      if (cancelled) return;
-      renderedScale = scale;
-      textDivs = tl.textDivs;
-      app.markScanned(pageNo, !tl.textDivs.some((d) => d.textContent?.trim()));
+      if (!cancelled) renderedScale = scale;
     })().catch((e) => {
       if (!String(e).includes('Rendering cancelled')) console.warn('page render failed', pageNo, e);
     });
@@ -95,10 +55,6 @@
     }
   });
 
-  $effect(() => {
-    if (textDivs.length) highlightMentions(textDivs, app.matcher, typeOf);
-  });
-
   const chapterOverlays = $derived(
     app.flatChapters.flatMap(({ chapter: c }) =>
       c.anchors
@@ -111,7 +67,7 @@
     app.adv.entities.flatMap((e) =>
       e.anchors
         .filter((a): a is { kind: 'pdf'; page: number; rects: Rect[] } => a.kind === 'pdf' && a.page === pageNo && a.rects.length > 0)
-        .map((a) => ({ e, rects: a.rects, box: unionRect(a.rects) })),
+        .map((a) => ({ e, rects: a.rects, box: unionRect(a.rects), n: e.anchors.indexOf(a) + 1, of: e.anchors.length })),
     ),
   );
 </script>
@@ -121,21 +77,8 @@
   data-page={pageNo}
   style:width="{width}px"
   style:height="{height}px"
-  style:--scale-factor={scale}
-  style:--total-scale-factor={scale}
 >
   <canvas bind:this={canvas} style:width="{width}px" style:height="{height}px"></canvas>
-  <div class="textLayer" bind:this={textDiv}></div>
-  {#if ocr && scanned}
-    <div class="textLayer ocrLayer" bind:this={ocrDiv}>
-      {#each ocr.lines as line, li (li)}{#each line.words as w, wi (wi)}<span
-            class="ow"
-            style:left="{w.x * 100}%"
-            style:top="{w.y * 100}%"
-            use:fit={{ w: w.w, h: w.h, width, height }}>{w.t}</span
-          >{' '}{/each}<br />{/each}
-    </div>
-  {/if}
   {#each chapterOverlays as o, i (i)}
     {#each o.rects as r, j (j)}
       <div
@@ -177,30 +120,8 @@
       onmouseleave={() => app.hideHover()}
       onclick={() => app.openEntity(o.e.id)}
     >
-      {o.e.name}
+      {o.e.name}{#if o.of > 1}<span class="nth">{' '}{o.n}/{o.of}</span>{/if}
     </div>
-  {/each}
-  {#each preview as r, j (j)}
-    <div class="prev" style:left="{r.x * 100}%" style:top="{r.y * 100}%" style:width="{r.w * 100}%" style:height="{r.h * 100}%"></div>
-  {/each}
-  {#each termLinks as l, i (i)}
-    {#each l.rects as r, j (j)}
-      <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <span
-        class="tlink"
-        class:def={l.def}
-        role="link"
-        tabindex="-1"
-        data-term={l.id}
-        style:left="{r.x * 100}%"
-        style:top="{r.y * 100}%"
-        style:width="{r.w * 100}%"
-        style:height="{r.h * 100}%"
-        onmouseenter={(ev) => app.showTermHover(l.id, ev.currentTarget)}
-        onmouseleave={() => app.hideHover()}
-        onclick={() => !l.def && app.goToTerm(l.id)}
-      ></span>
-    {/each}
   {/each}
   <div class="pno">{pageNo}</div>
 </div>
@@ -264,9 +185,6 @@
     pointer-events: none;
     z-index: 5;
   }
-  .ocrLayer {
-    z-index: 1;
-  }
   .ovtag {
     position: absolute;
     right: 100%;
@@ -283,12 +201,9 @@
     cursor: pointer;
     z-index: 3;
   }
-  .prev {
-    position: absolute;
-    outline: 3px solid #1e9bff;
-    background: rgb(30 155 255 / 0.15);
-    pointer-events: none;
-    z-index: 6;
+  .nth {
+    opacity: 0.7;
+    font-size: 0.9em;
   }
   .pno {
     position: absolute;

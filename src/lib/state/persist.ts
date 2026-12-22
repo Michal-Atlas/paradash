@@ -1,4 +1,4 @@
-import { createStore, get, set, del } from 'idb-keyval';
+import { createStore, get, set, del, delMany, keys } from 'idb-keyval';
 
 const store = typeof indexedDB !== 'undefined' ? createStore('paradash', 'kv') : undefined;
 
@@ -36,10 +36,9 @@ export function downloadText(filename: string, text: string, mime = 'application
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export async function saveOcr(sha256: string, pages: Record<number, unknown>): Promise<void> {
-  if (store) await set('ocr3:' + sha256, pages, store);
-}
-
-export async function loadOcr<T>(sha256: string): Promise<Record<number, T> | undefined> {
-  return store ? get<Record<number, T>>('ocr3:' + sha256, store) : undefined;
+/** Frees space used by OCR results of earlier versions (OCR was removed). */
+export async function forgetOcr(): Promise<void> {
+  if (!store) return;
+  const old = (await keys(store)).filter((k) => typeof k === 'string' && k.startsWith('ocr'));
+  if (old.length) await delMany(old, store);
 }

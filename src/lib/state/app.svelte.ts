@@ -3,15 +3,12 @@ import { activeVariants, flattenChapters, inPlay } from '../model/conditions';
 import { emptyAdventure, newEntity, type Adventure, type Anchor, type Chapter, type Entity } from '../model/types';
 import { parseAdventure, serializeAdventure } from '../model/xml';
 import { openPdf, outlineToChapters, slugify, type PDFDocumentProxy } from '../pdf/pdf';
-import { loadOcr, loadPdf, loadSavedXml, saveOcr, savePdf, saveXml, sha256Hex } from './persist';
-import { addBoldness, nativePageLines, ocrPage, ocrRegion, type OcrPage } from '../pdf/ocr';
-import { defaultAnalysis, type AnalysisSettings, type Rect } from '../model/types';
-import { findTerms, type Term } from '../analysis/links';
-import type { PageLines } from '../pdf/lines';
+import { layout } from './layout.svelte';
+import { forgetOcr, loadPdf, loadSavedXml, savePdf, saveXml, sha256Hex } from './persist';
 
-export type Tab = 'play' | 'entities' | 'choices' | 'links' | 'xml';
+export type Tab = 'play' | 'entities' | 'choices' | 'xml';
 
-export type HoverItem = { kind: 'entity'; id: string } | { kind: 'term'; id: string };
+export type HoverItem = { kind: 'entity'; id: string };
 
 /** One open hover card; cards opened from links inside a card stack on top of it. */
 export interface HoverState {
@@ -49,42 +46,8 @@ class AppState {
   chapterById = $derived(new Map(this.flatChapters.map((f) => [f.chapter.id, f.chapter])));
   inPlayEntities = $derived(this.adv.entities.filter((e) => inPlay(e, this.adv)));
 
-  /** OCR results for the loaded PDF, by 1-based page number. */
-  ocr = $state.raw<Record<number, OcrPage>>({});
-  /** Progress of a whole-document OCR run. */
-  ocrJob = $state<{ done: number; total: number; page?: number } | null>(null);
-  /** Pages known to have no embedded text (scans). */
-  scannedPages = $state.raw<Set<number>>(new Set());
-
-  // ------------------------------------------------------------ automatic links
-  /** lines of pages with embedded text (scanned pages use `ocr`) */
-  native = $state.raw<Record<number, PageLines>>({});
-  linkJob = $state<{ done: number; total: number; page?: number; phase: string } | null>(null);
-  /** anchors outlined on the PDF while hovering a row in the Links tab */
-  previewAnchors = $state.raw<Anchor[] | null>(null);
-  /** emphasised words and where else they appear (only once "Find links" has been used for this adventure) */
-  terms: Term[] = $derived.by(() => {
-    const s = this.adv.analysis;
-    if (!s || !this.pdf) return [];
-    const end = s.end ?? this.pdf.numPages;
-    const pages: { page: number; lines: PageLines }[] = [];
-    for (let p = s.start; p <= end; p++) {
-      const lines = this.ocr[p] ?? this.native[p];
-      if (lines) pages.push({ page: p, lines });
-    }
-    return findTerms(pages, s);
-  });
-  termById = $derived(new Map(this.terms.map((t) => [t.id, t])));
-  /** per page: link rects to draw (occurrences, and the emphasised definition itself) */
-  termLinksByPage = $derived.by(() => {
-    const by: Record<number, { id: string; rects: Rect[]; def: boolean }[]> = {};
-    for (const t of this.terms) {
-      if (!t.occ.length) continue;
-      (by[t.def.page] ??= []).push({ id: t.id, rects: t.def.rects, def: true });
-      for (const o of t.occ) (by[o.page] ??= []).push({ id: t.id, rects: o.rects, def: false });
-    }
-    return by;
-  });
+  /** entity that Shift+drawn boxes are added to (the last one a box was added to or created for) */
+  boxTargetId = $state<string | null>(null);
 
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -100,6 +63,7 @@ class AppState {
   }
 
   async init() {
+    forgetOcr().catch(() => {});
     try {
       const xml = await loadSavedXml();
       if (xml) await this.loadXml(xml);
@@ -127,16 +91,8 @@ class AppState {
   }
 
   async setPdf(doc: PDFDocumentProxy | null, sha?: string) {
-    this.cancelOcr();
     this.pdf = doc;
-    this.ocr = {};
-    this.scannedPages = new Set();
-    this.native = {};
-    this.previewAnchors = null;
-    this.cancelLinks();
-    if (doc && sha) this.ocr = (await loadOcr<OcrPage>(sha)) ?? {};
-    // links were set up for this adventure: read embedded text again (fast, no OCR)
-    if (doc && this.adv.analysis) this.findLinks(false);
+    void sha;
   }
 
   newAdventure() {
@@ -189,12 +145,14 @@ class AppState {
     const cur = this.adv.session.current;
     const e = newEntity({ chapters: cur ? [cur] : [], ...partial, id });
     this.adv.entities.push(e);
+    if (e.anchors.length) this.boxTargetId = e.id;
     return this.adv.entities[this.adv.entities.length - 1];
   }
 
   deleteEntity(id: string) {
     this.adv.entities = this.adv.entities.filter((e) => e.id !== id);
     if (this.selectedEntityId === id) this.selectedEntityId = null;
+    if (this.boxTargetId === id) this.boxTargetId = null;
   }
 
   openEntity(id: string) {
@@ -204,6 +162,7 @@ class AppState {
   }
 
   goTo(anchor: Anchor) {
+    layout.show.source = true;
     this.jump = { anchor, nonce: (this.jump?.nonce ?? 0) + 1 };
   }
 
@@ -254,160 +213,14 @@ class AppState {
     else if (ch.page && this.adv.source.kind === 'pdf') this.goTo({ kind: 'pdf', page: ch.page, rects: [] });
   }
 
-  // ------------------------------------------------------------ OCR
+  // ------------------------------------------------------------ boxes
 
-  markScanned(page: number, scanned: boolean) {
-    if (this.scannedPages.has(page) === scanned) return;
-    const s = new Set(this.scannedPages);
-    if (scanned) s.add(page);
-    else s.delete(page);
-    this.scannedPages = s;
-  }
-
-  async #storeOcr(page: number, result: OcrPage) {
-    this.ocr = { ...this.ocr, [page]: result };
-    const sha = this.adv.source.sha256;
-    if (sha) await saveOcr(sha, $state.snapshot(this.ocr));
-  }
-
-  async ocrOnePage(page: number) {
-    if (!this.pdf) return;
-    await this.#storeOcr(page, await ocrPage(this.pdf, page));
-  }
-
-  readBox(page: number, r: Rect): Promise<string> {
-    if (!this.pdf) return Promise.resolve('');
-    return ocrRegion(this.pdf, page, r);
-  }
-
-  #ocrRun = 0;
-
-  /** OCRs every page that has no embedded text and no OCR result yet. */
-  async ocrAll() {
-    const doc = this.pdf;
-    if (!doc || this.ocrJob) return;
-    const run = ++this.#ocrRun;
-    const live = () => run === this.#ocrRun && this.pdf === doc;
-    this.ocrJob = { done: 0, total: doc.numPages };
-    try {
-      for (let p = 1; p <= doc.numPages; p++) {
-        if (!live()) return;
-        this.ocrJob = { done: p - 1, total: doc.numPages, page: p };
-        if (!this.ocr[p]) {
-          const tc = await (await doc.getPage(p)).getTextContent();
-          const hasText = tc.items.some((i) => 'str' in i && i.str.trim());
-          this.markScanned(p, !hasText);
-          if (!hasText) {
-            const res = await ocrPage(doc, p);
-            if (!live()) return;
-            await this.#storeOcr(p, res);
-          }
-        }
-      }
-    } catch (e) {
-      if (live()) this.error = `OCR failed: ${e}`;
-    } finally {
-      if (run === this.#ocrRun) this.ocrJob = null;
-    }
-  }
-
-  cancelOcr() {
-    this.#ocrRun++;
-    this.ocrJob = null;
-  }
-
-  // ------------------------------------------------------------ automatic links
-
-  get analysisSettings(): AnalysisSettings {
-    return this.adv.analysis ?? defaultAnalysis();
-  }
-
-  setAnalysisSettings(patch: Partial<AnalysisSettings>) {
-    this.adv.analysis = { ...this.analysisSettings, ...patch };
-  }
-
-  ignoreTerm(id: string, on = true) {
-    const s = this.analysisSettings;
-    const ignore = s.ignore.filter((k) => k !== id);
-    if (on) ignore.push(id);
-    this.setAnalysisSettings({ ignore });
-  }
-
-  #linkRun = 0;
-
-  /** Reads the pages in range: embedded text, existing OCR (adding boldness if missing), and — if `ocr` — OCR for the rest. */
-  async findLinks(ocr = true) {
-    const doc = this.pdf;
-    if (!doc || this.linkJob) return;
-    if (!this.adv.analysis) this.adv.analysis = defaultAnalysis();
-    if (ocr) this.cancelOcr();
-    const run = ++this.#linkRun;
-    const live = () => run === this.#linkRun && this.pdf === doc;
-    const s = this.analysisSettings;
-    const start = Math.max(1, Math.min(s.start, doc.numPages));
-    const end = Math.max(start, Math.min(s.end ?? doc.numPages, doc.numPages));
-    const total = end - start + 1;
-    try {
-      for (let p = start; p <= end; p++) {
-        if (!live()) return;
-        const have = this.ocr[p];
-        if (have) {
-          if (have.lines.some((l) => l.words.some((w) => w.b == null))) {
-            this.linkJob = { done: p - start, total, page: p, phase: 'measuring bold' };
-            const res = await addBoldness(doc, p, have);
-            if (!live()) return;
-            await this.#storeOcr(p, res);
-          }
-          continue;
-        }
-        if (this.native[p]) continue;
-        this.linkJob = { done: p - start, total, page: p, phase: 'reading' };
-        const tc = await (await doc.getPage(p)).getTextContent();
-        const hasText = tc.items.some((i) => 'str' in i && i.str.trim());
-        this.markScanned(p, !hasText);
-        if (hasText) {
-          const lines = await nativePageLines(doc, p);
-          if (live()) this.native = { ...this.native, [p]: lines };
-        } else if (ocr) {
-          this.linkJob = { done: p - start, total, page: p, phase: 'OCR' };
-          const res = await ocrPage(doc, p);
-          if (!live()) return;
-          await this.#storeOcr(p, res);
-        }
-      }
-    } catch (e) {
-      if (live()) this.error = `Finding links failed: ${e}`;
-    } finally {
-      if (run === this.#linkRun) this.linkJob = null;
-    }
-  }
-
-  /** Scrolls to where a term is emphasised (its heading / bold words). */
-  goToTerm(id: string) {
-    const t = this.termById.get(id);
-    if (t) this.goTo({ kind: 'pdf', page: t.def.page, rects: t.block.rects });
-  }
-
-  cancelLinks() {
-    this.#linkRun++;
-    this.linkJob = null;
-  }
-
-  /** Removes chapters/entities created by the earlier "Analyze" feature (origin="auto"). */
-  removeAutoDetected() {
-    const removed = new Set(this.flatChapters.filter((f) => f.chapter.origin === 'auto').map((f) => f.chapter.id));
-    const strip = (list: Chapter[]): Chapter[] =>
-      list.flatMap((c) => {
-        const kids = strip(c.children);
-        if (c.origin === 'auto') return kids;
-        c.children = kids;
-        return [c];
-      });
-    this.adv.chapters = strip(this.adv.chapters);
-    this.adv.entities = this.adv.entities.filter((e) => e.origin !== 'auto');
-    for (const e of this.adv.entities) e.chapters = e.chapters.filter((c) => !removed.has(c));
-    if (this.adv.session.current && removed.has(this.adv.session.current)) this.adv.session.current = undefined;
-    if (this.selectedEntityId && !this.entityById.has(this.selectedEntityId)) this.selectedEntityId = null;
+  /** Adds a source box to an entity (boxes are shown one after another in its preview). */
+  addBox(entityId: string, anchor: Anchor) {
+    const e = this.entity(entityId);
+    if (!e) return;
+    e.anchors.push(anchor);
+    this.boxTargetId = e.id;
   }
 
   // ------------------------------------------------------------ choices
@@ -440,10 +253,6 @@ class AppState {
   /** Opens a card for an entity link; a link inside a card opens a card on top of it (the parent stays). */
   showHover(entityId: string, el: Element) {
     this.#open({ kind: 'entity', id: entityId }, el);
-  }
-
-  showTermHover(termId: string, el: Element) {
-    this.#open({ kind: 'term', id: termId }, el);
   }
 
   #open(item: HoverItem, el: Element) {

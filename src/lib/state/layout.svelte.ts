@@ -1,0 +1,76 @@
+/** Which panes are shown and how wide they are; remembered in localStorage. */
+export type Pane = 'chapters' | 'source' | 'panel';
+
+interface LayoutData {
+  show: Record<Pane, boolean>;
+  /** widths in px of the side panes (the source pane takes what is left) */
+  chaptersW: number;
+  panelW: number;
+  /** largest width (px) of a whole page when boxes are previewed: the box text size */
+  boxPageW: number;
+}
+
+const KEY = 'paradash.layout';
+const DEFAULT: LayoutData = { show: { chapters: true, source: true, panel: true }, chaptersW: 240, panelW: 440, boxPageW: 1000 };
+
+function load(): LayoutData {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    if (v && typeof v === 'object') return { ...DEFAULT, ...v, show: { ...DEFAULT.show, ...v.show } };
+  } catch {
+    /* ignore */
+  }
+  return structuredClone(DEFAULT);
+}
+
+export const MIN_W = 140;
+
+class Layout {
+  #d = $state<LayoutData>(typeof localStorage !== 'undefined' ? load() : structuredClone(DEFAULT));
+
+  get show() {
+    return this.#d.show;
+  }
+  get chaptersW() {
+    return this.#d.chaptersW;
+  }
+  set chaptersW(w: number) {
+    this.#d.chaptersW = Math.max(MIN_W, Math.round(w));
+  }
+  get panelW() {
+    return this.#d.panelW;
+  }
+  set panelW(w: number) {
+    this.#d.panelW = Math.max(MIN_W, Math.round(w));
+  }
+
+  get boxPageW() {
+    return this.#d.boxPageW;
+  }
+  /** Makes box previews larger (factor > 1) or smaller. */
+  zoomBoxes(factor: number) {
+    this.#d.boxPageW = Math.min(4000, Math.max(300, Math.round(this.#d.boxPageW * factor)));
+  }
+
+  /** Toggles a pane; at least one pane always stays visible. */
+  toggle(p: Pane) {
+    const next = !this.#d.show[p];
+    if (!next && Object.values(this.#d.show).filter(Boolean).length <= 1) return;
+    this.#d.show[p] = next;
+  }
+
+  constructor() {
+    $effect.root(() => {
+      $effect(() => {
+        const s = JSON.stringify(this.#d);
+        try {
+          localStorage.setItem(KEY, s);
+        } catch {
+          /* ignore */
+        }
+      });
+    });
+  }
+}
+
+export const layout = new Layout();

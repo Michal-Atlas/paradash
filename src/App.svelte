@@ -11,7 +11,7 @@
   import EntitiesPanel from './components/EntitiesPanel.svelte';
   import ChoicesEditor from './components/ChoicesEditor.svelte';
   import XmlPanel from './components/XmlPanel.svelte';
-  import LinksPanel from './components/LinksPanel.svelte';
+  import { layout, MIN_W, type Pane } from './lib/state/layout.svelte';
   import HoverStack from './components/HoverStack.svelte';
   import SelectionPopover from './components/SelectionPopover.svelte';
 
@@ -57,9 +57,43 @@
     ['play', 'Play'],
     ['entities', 'Entities'],
     ['choices', 'Choices'],
-    ['links', 'Links'],
     ['xml', 'XML'],
   ];
+
+  const PANES: [Pane, string, string][] = [
+    ['chapters', 'Chapters', '☰'],
+    ['source', 'PDF / text', '▤'],
+    ['panel', 'Entities & play', '▦'],
+  ];
+  /** the pane that takes the remaining width */
+  const flexPane = $derived<Pane>(layout.show.source ? 'source' : layout.show.panel ? 'panel' : 'chapters');
+  let mainW = $state(1200);
+
+  /** Dragging a divider: `which` is the side pane whose width it changes. */
+  function startResize(ev: PointerEvent, which: 'chapters' | 'panel') {
+    if (ev.button !== 0) return;
+    ev.preventDefault();
+    const el = ev.currentTarget as HTMLElement;
+    el.setPointerCapture(ev.pointerId);
+    const x0 = ev.clientX;
+    const w0 = which === 'chapters' ? layout.chaptersW : layout.panelW;
+    const other = which === 'chapters' ? (layout.show.panel && flexPane !== 'panel' ? layout.panelW : 0) : layout.show.chapters ? layout.chaptersW : 0;
+    const max = Math.max(MIN_W, mainW - other - (flexPane === which ? 0 : MIN_W) - 12);
+    const move = (e: PointerEvent) => {
+      const dx = e.clientX - x0;
+      const w = Math.min(max, which === 'chapters' ? w0 + dx : w0 - dx);
+      if (which === 'chapters') layout.chaptersW = w;
+      else layout.panelW = w;
+    };
+    const up = () => {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      document.body.classList.remove('resizing');
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    document.body.classList.add('resizing');
+  }
 
   function ondrop(ev: DragEvent) {
     ev.preventDefault();
@@ -73,6 +107,11 @@
   <span class="logo" title="Paradash — The Computer is your friend">◉ Paradash</span>
   <input class="title" bind:value={app.adv.title} aria-label="Adventure title" />
   <span class="spacer"></span>
+  <span class="panes" role="group" aria-label="Panes">
+    {#each PANES as [p, label, icon] (p)}
+      <button class:on={layout.show[p]} onclick={() => layout.toggle(p)} title="{layout.show[p] ? 'Hide' : 'Show'} {label}">{icon} {label}</button>
+    {/each}
+  </span>
   <input bind:this={fileInput} type="file" accept=".xml,.pdf,.txt,.md,application/pdf,text/plain" multiple hidden onchange={(e) => openFiles(e.currentTarget.files)} />
   <button onclick={() => fileInput?.click()} disabled={busy} title="Open adventure XML, PDF, or text file (or drop it on the page)">{busy ? '…' : 'Open'}</button>
   <button onclick={() => app.setText('')} title="Paste adventure text">Paste text</button>
@@ -99,33 +138,44 @@
   </div>
 {/if}
 
-<main>
-  <aside class="left">
-    <ChapterTree />
-  </aside>
-  <section class="center">
+<main bind:clientWidth={mainW}>
+  {#if layout.show.chapters}
+    <aside class="left" class:grow={flexPane === 'chapters'} style:width={flexPane === 'chapters' ? null : `${layout.chaptersW}px`}>
+      <ChapterTree />
+    </aside>
+    {#if flexPane !== 'chapters'}
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="split" title="Drag to resize" onpointerdown={(e) => startResize(e, 'chapters')}></div>
+    {/if}
+  {/if}
+  <section class="center" class:gone={!layout.show.source}>
     {#if app.pdf}
       <PdfViewer onselect={(s) => (pending = s)} />
     {:else if !app.pdfMissing}
       <div class="textscroll"><TextSource onselect={(s) => (pending = s)} /></div>
     {/if}
   </section>
-  <aside class="right">
-    <nav class="tabs">
-      {#each TABS as [t, label] (t)}
-        <button class:on={app.tab === t} onclick={() => (app.tab = t)}>
-          {label}{#if t === 'play'}<span class="n">{app.inPlayEntities.length}</span>{/if}{#if t === 'entities'}<span class="n">{app.adv.entities.length}</span>{/if}
-        </button>
-      {/each}
-    </nav>
-    <div class="panel">
-      {#if app.tab === 'play'}<PlayDashboard />
-      {:else if app.tab === 'entities'}<EntitiesPanel />
-      {:else if app.tab === 'choices'}<ChoicesEditor />
-      {:else if app.tab === 'links'}<LinksPanel />
-      {:else}<XmlPanel />{/if}
-    </div>
-  </aside>
+  {#if layout.show.panel}
+    {#if layout.show.source}
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="split" title="Drag to resize" onpointerdown={(e) => startResize(e, 'panel')}></div>
+    {/if}
+    <aside class="right" class:grow={flexPane === 'panel'} style:width={flexPane === 'panel' ? null : `${layout.panelW}px`}>
+      <nav class="tabs">
+        {#each TABS as [t, label] (t)}
+          <button class:on={app.tab === t} onclick={() => (app.tab = t)}>
+            {label}{#if t === 'play'}<span class="n">{app.inPlayEntities.length}</span>{/if}{#if t === 'entities'}<span class="n">{app.adv.entities.length}</span>{/if}
+          </button>
+        {/each}
+      </nav>
+      <div class="panel">
+        {#if app.tab === 'play'}<PlayDashboard />
+        {:else if app.tab === 'entities'}<EntitiesPanel />
+        {:else if app.tab === 'choices'}<ChoicesEditor />
+        {:else}<XmlPanel />{/if}
+      </div>
+    </aside>
+  {/if}
 </main>
 
 {#if pending}
@@ -200,27 +250,77 @@
   }
   main {
     flex: 1;
-    display: grid;
-    grid-template-columns: minmax(12rem, 16rem) 1fr minmax(22rem, 30rem);
+    display: flex;
+    min-height: 0;
+    min-width: 0;
+  }
+  .left,
+  .right {
+    flex: none;
+    min-width: 0;
     min-height: 0;
   }
+  .left.grow,
+  .right.grow {
+    flex: 1;
+  }
   .left {
-    border-right: 1px solid var(--line);
     padding: 0.6rem;
     overflow: auto;
   }
   .center {
+    flex: 1;
     display: flex;
     flex-direction: column;
     min-width: 0;
     min-height: 0;
+  }
+  .center.gone {
+    display: none;
+  }
+  .split {
+    flex: none;
+    width: 6px;
+    cursor: col-resize;
+    background: var(--line);
+    border-left: 2px solid var(--bg, transparent);
+    border-right: 2px solid var(--bg, transparent);
+    touch-action: none;
+  }
+  .split:hover {
+    background: var(--accent);
+  }
+  :global(body.resizing) {
+    cursor: col-resize;
+    user-select: none;
+  }
+  :global(body.resizing) :global(canvas) {
+    pointer-events: none;
+  }
+  .panes {
+    display: flex;
+  }
+  .panes button {
+    border-radius: 0;
+    margin-left: -1px;
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+  .panes button:first-child {
+    border-radius: 4px 0 0 4px;
+  }
+  .panes button:last-child {
+    border-radius: 0 4px 4px 0;
+  }
+  .panes button.on {
+    color: var(--fg);
+    background: var(--hover);
   }
   .textscroll {
     overflow: auto;
     flex: 1;
   }
   .right {
-    border-left: 1px solid var(--line);
     display: flex;
     flex-direction: column;
     min-height: 0;

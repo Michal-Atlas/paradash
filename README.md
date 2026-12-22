@@ -2,20 +2,14 @@
 
 A GM dashboard for running **Paranoia** (and other TTRPG) adventures, in the browser.
 
-- Load an adventure as a **PDF** or **pasted text**. Select a passage, then choose **New entity**, **Add to description of…**, **Alias of…** or **New chapter here**.
-- **Entities** are characters, quotes, items, places, events and other things. Each has aliases, a Paranoia clearance, chapters, a pin, GM notes, and links back to its source passages.
-- Every mention of an entity's name or alias is **auto-linked**: in the source text, in the PDF text layer, and in other entities' text. Hover a link to see a preview card, which includes a crop of the PDF region.
-- **Scanned PDFs.** Use the **▭ Box** tool (or Alt+drag) to draw a rectangle around a passage and turn it into an entity or a chapter location. **👁 OCR** reads the text inside the box. **OCR scanned pages** runs OCR (Tesseract.js, self-hosted, works offline) on every page without embedded text. This adds an invisible text layer, so names are auto-linked and text can be selected on scans too. OCR results are cached in the browser. Hovering an entity highlights its boxes on the page.
-- **Links** (tab): automatic links without any setup. **Find links** reads the pages, running OCR on scans. It then picks out the words the book emphasises:
-  - **large headings**;
-  - **bold** words, measured from stroke thickness in the scan;
-  - `Name-R-ABC-1` names, which are also linked by their `Name-R` form.
-
-  Every other place the same words appear gets a blue link. Hover one to see the block of text around the emphasised occurrence. That preview has live links too, and hovering one opens a further card on top. Click a link to jump there. Switch off wrong terms with ✕. If ordinary words come out as bold, or bold names are missed, adjust the bold threshold. If headings are missed, adjust the heading threshold.
-- Links on PDF pages (embedded text or OCR) are drawn as a coloured underline in the entity type's colour. Click one to open the entity; hover it for a preview card.
-- **Chapters and subchapters.** Select a heading (or draw a box) and choose **Chapter location…** to tie a chapter to its place in the document. Double-click a chapter to jump there. The Play tab shows the chapter's own text.
+- Load an adventure as a **PDF** (scans work as they are, no OCR) or as **pasted text**.
+- **Entities** are characters, quotes, items, places, events and other things. You create them by hand. An entity holds no text of its own: it is a name, a type, a Paranoia clearance, the chapters it's in play during, and one or more **boxes** on the PDF.
+- **Boxes.** Drag on a PDF page to draw a box, then choose **New entity**, **Add to entity…** or **Chapter location…**. Hold **Shift** while dragging to add the box straight to the entity you last added a box to (or the one marked with *Shift+drag adds here* in its editor). Information spread around a page, or across pages, goes into several boxes. The entity's preview shows them one after another, in an order you can change in the editor.
+- Hover an entity's name (in the lists, or on its tag next to a box on the page) to see its boxes in a card. Click a box to jump to it in the PDF.
+- **Layout.** The chapter list, the PDF and the entities/play panel are separate panes. Drag the dividers between them to resize, or hide any of them with the buttons at the top. The layout is remembered.
+- **Chapters and subchapters.** Draw a box around a heading and choose **Chapter location…** to tie a chapter to its place in the document. Double-click a chapter to jump there. The Play tab shows the chapter's location box and the boxes of every entity in play.
 - **Entities in chapters.** Entities come into play with the chapters they're assigned to. Pinned entities are always shown. A PDF's outline can be imported as the chapter tree.
-- **Player choices.** A chapter can ask a question such as "Did the party help Randalf?". Record the answer during play. Entities can carry conditional text (`<when>` blocks) that appears once the answer is recorded, optionally only in later chapters.
+- **Player choices.** A chapter can ask a question such as "Did the party help Randalf?". Record the answer during play.
 - Your work autosaves to the browser (IndexedDB, which also keeps the PDF). Use **Export** to download a `.paradash.xml` file and **Open** to load one. You can also edit the XML directly in the XML tab.
 
 ## Adventure format
@@ -34,16 +28,12 @@ A GM dashboard for running **Paranoia** (and other TTRPG) adventures, in the bro
     </choice>
   </choices>
   <entities>
-    <entity id="randalf" type="character" name="Randalf-R-ALF-1" aliases="Randalf | the old man"
-            clearance="R" chapters="act2 act6" pinned="true">
-      <description>…</description>
-      <when choice="helped_randalf" is="no" chapters="act6">Randalf is evil because…</when>
-      <anchor page="12" rects="x,y,w,h;…"/>   <!-- PDF region as page fractions; or start/end char offsets -->
-      <!-- chapters can have <anchor> children too -->
-      <notes>GM notes</notes>
+    <entity id="randalf" type="character" name="Randalf-R-ALF-1" clearance="R" chapters="act2 act6" pinned="true">
+      <anchor page="12" rects="x,y,w,h"/>   <!-- a box, as page fractions; boxes are shown in this order -->
+      <anchor page="13" rects="x,y,w,h"/>
+      <!-- chapters can have <anchor> children too; with pasted text, anchors are start/end char offsets -->
     </entity>
   </entities>
-  <analysis start="3" heading-factor="1.25" bold-factor="1.45"><ignore>gm notes</ignore></analysis>
   <session current="act6"><record choice="helped_randalf" value="no"/></session>
 </adventure>
 ```

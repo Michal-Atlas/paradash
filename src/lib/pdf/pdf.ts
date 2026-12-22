@@ -50,6 +50,9 @@ export function unionRect(rects: Rect[]): Rect {
 
 /** Draws the anchored region (padded) of a PDF page into `target`, at most maxW CSS px wide.
  *  Returns the drawn region as page fractions (to position overlays on the crop). */
+/** margin added around a drawn box when it is cropped for a preview (page fraction) */
+export const BOX_PAD = 0.004;
+
 export async function drawRegion(
   doc: PDFDocumentProxy,
   pageNo: number,
@@ -57,15 +60,17 @@ export async function drawRegion(
   target: HTMLCanvasElement,
   maxW = 360,
   maxH = 260,
+  /** draw at this CSS width of the whole page (so several crops share one scale) instead of fitting maxW/maxH */
+  pageW?: number,
 ): Promise<Rect> {
   const src = await renderPageCanvas(doc, pageNo);
-  const pad = 0.015;
+  const pad = BOX_PAD;
   const u = rects.length ? unionRect(rects) : { x: 0, y: 0, w: 1, h: 1 };
   const x = Math.max(0, u.x - pad) * src.width;
   const y = Math.max(0, u.y - pad) * src.height;
   const w = Math.min(1, u.w + 2 * pad) * src.width;
   const h = Math.min(1 - Math.max(0, u.y - pad), u.h + 2 * pad) * src.height;
-  const k = Math.min(maxW / w, maxH / h, 1.25);
+  const k = pageW ? pageW / src.width : Math.min(maxW / w, maxH / h, 1.25);
   const dpr = window.devicePixelRatio || 1;
   target.width = Math.round(w * k * dpr);
   target.height = Math.round(h * k * dpr);

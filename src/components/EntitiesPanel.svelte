@@ -15,7 +15,7 @@
       .filter((e) => !onlyInPlay || inPlay(e, app.adv))
       .filter((e) => {
         const s = q.trim().toLowerCase();
-        return !s || [e.name, ...e.aliases, e.description].some((t) => t.toLowerCase().includes(s));
+        return !s || [e.name, ...e.aliases].some((t) => t.toLowerCase().includes(s));
       })
       .sort((a, b) => a.name.localeCompare(b.name)),
   );
@@ -51,11 +51,12 @@
           <EntityBadge entity={e} />
           <span class="nm">{e.name}</span>
           {#if e.pinned}<span>📌</span>{/if}
+          {#if e.anchors.length}<span class="boxn" title="Boxes">{e.anchors.length}▭</span>{/if}
           <span class="chs">{e.chapters.map((c) => app.chapterById.get(c)?.title ?? c).join(', ')}</span>
         </button>
       </li>
     {:else}
-      <li class="hint">No entities. Select text in the source to create one, or type a name above and press ＋.</li>
+      <li class="hint">No entities. Draw a box on the PDF to create one, or type a name above and press ＋.</li>
     {/each}
   </ul>
 {/if}
@@ -95,6 +96,10 @@
   }
   li button:hover {
     background: var(--hover);
+  }
+  .boxn {
+    font-size: 0.75rem;
+    color: var(--muted);
   }
   .nm {
     font-weight: 600;

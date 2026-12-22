@@ -1,38 +1,20 @@
 <script lang="ts">
   import { drawRegion } from '../lib/pdf/pdf';
   import { app } from '../lib/state/app.svelte';
-  import type { Anchor, Rect } from '../lib/model/types';
+  import type { Anchor } from '../lib/model/types';
 
   let {
     anchor,
     maxW = 360,
     maxH = 220,
-    highlight = [],
-    self,
+    pageW,
     showPage = true,
-  }: { anchor: Anchor; maxW?: number; maxH?: number; highlight?: Rect[]; self?: string; showPage?: boolean } = $props();
+  }: { anchor: Anchor; maxW?: number; maxH?: number; pageW?: number; showPage?: boolean } = $props();
   let canvas = $state<HTMLCanvasElement>();
-  let region = $state<Rect | null>(null);
 
   $effect(() => {
-    if (anchor.kind === 'pdf' && app.pdf && canvas) {
-      drawRegion(app.pdf, anchor.page, anchor.rects, canvas, maxW, maxH)
-        .then((r) => (region = r))
-        .catch(() => {});
-    }
+    if (anchor.kind === 'pdf' && app.pdf && canvas) drawRegion(app.pdf, anchor.page, anchor.rects, canvas, maxW, maxH, pageW).catch(() => {});
   });
-
-  const inside = (r: Rect, g: Rect) => r.x >= g.x && r.y >= g.y && r.x + r.w <= g.x + g.w && r.y + r.h <= g.y + g.h;
-  /** links (automatic terms) visible inside the crop, positioned in % of the crop */
-  const pos = (r: Rect, g: Rect) => ({ l: ((r.x - g.x) / g.w) * 100, t: ((r.y - g.y) / g.h) * 100, w: (r.w / g.w) * 100, h: (r.h / g.h) * 100 });
-  const links = $derived.by(() => {
-    const g = region;
-    if (!g || anchor.kind !== 'pdf') return [];
-    return (app.termLinksByPage[anchor.page] ?? []).filter((l) => l.id !== self).flatMap((l) =>
-      l.rects.filter((r) => inside(r, g)).map((r) => ({ id: l.id, def: l.def, ...pos(r, g) })),
-    );
-  });
-  const marks = $derived(region ? highlight.filter((r) => inside(r, region!)).map((r) => pos(r, region!)) : []);
 
   const excerpt = $derived.by(() => {
     if (anchor.kind !== 'text') return '';
@@ -45,33 +27,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="anchor" title="Show in source" onclick={() => app.goTo(anchor)}>
   {#if anchor.kind === 'pdf'}
-    {#if app.pdf}
-      <span class="crop">
-        <canvas bind:this={canvas}></canvas>
-        {#each marks as m, i (i)}
-          <span class="mark" style:left="{m.l}%" style:top="{m.t}%" style:width="{m.w}%" style:height="{m.h}%"></span>
-        {/each}
-        {#each links as l, i (i)}
-          <!-- svelte-ignore a11y_click_events_have_key_events -->
-          <span
-            class="tlink"
-            class:def={l.def}
-            role="link"
-            tabindex="-1"
-            style:left="{l.l}%"
-            style:top="{l.t}%"
-            style:width="{l.w}%"
-            style:height="{l.h}%"
-            onmouseenter={(ev) => app.showTermHover(l.id, ev.currentTarget)}
-            onmouseleave={() => app.hideHover()}
-            onclick={(ev) => {
-              ev.stopPropagation();
-              app.goToTerm(l.id);
-            }}
-          ></span>
-        {/each}
-      </span>
-    {/if}
+    {#if app.pdf}<canvas bind:this={canvas}></canvas>{/if}
     {#if showPage}<span class="where">p. {anchor.page}</span>{/if}
   {:else}
     <blockquote>{excerpt}{anchor.end - anchor.start > 600 ? '…' : ''}</blockquote>
@@ -84,18 +40,6 @@
     position: relative;
     display: inline-block;
     max-width: 100%;
-  }
-  .crop {
-    position: relative;
-    display: inline-block;
-    max-width: 100%;
-    vertical-align: top;
-  }
-  .mark {
-    position: absolute;
-    outline: 2px solid var(--warn);
-    border-radius: 2px;
-    pointer-events: none;
   }
   canvas {
     display: block;

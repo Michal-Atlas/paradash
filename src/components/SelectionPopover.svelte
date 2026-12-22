@@ -6,12 +6,8 @@
   let { sel, onclose }: { sel: PendingSelection; onclose: () => void } = $props();
 
   const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
-  const isBox = $derived(!!sel.box);
 
-  /** Text of the selection; for boxes it comes from OCR and can be edited. */
-  let text = $state('');
-  let reading = $state(false);
-  let mode = $state<'menu' | 'new' | 'describe' | 'alias' | 'chapter'>('menu');
+  let mode = $state<'menu' | 'new' | 'add' | 'chapter'>('menu');
   let name = $state('');
   let type = $state<EntityType>('character');
   let target = $state('');
@@ -19,56 +15,28 @@
   let chapterTitle = $state('');
   let chapterParent = $state('');
 
-  const short = $derived(clean(text).length > 0 && clean(text).length <= 48);
+  const short = $derived(clean(sel.text).length > 0 && clean(sel.text).length <= 48);
 
   $effect(() => {
     // reset on each new selection
     const t = sel.text;
-    text = t;
     mode = 'menu';
     name = clean(t).length <= 48 ? clean(t) : '';
   });
 
   const sortedEntities = $derived([...app.adv.entities].sort((a, b) => a.name.localeCompare(b.name)));
-
-  async function readBox() {
-    if (sel.anchor.kind !== 'pdf') return;
-    reading = true;
-    try {
-      text = await app.readBox(sel.anchor.page, sel.anchor.rects[0]);
-      if (!name.trim() && clean(text).length <= 48) name = clean(text);
-    } catch (e) {
-      app.error = `OCR failed: ${e}`;
-    } finally {
-      reading = false;
-    }
-  }
-
   const anchor = () => $state.snapshot(sel.anchor);
-  const description = () => (clean(text) === name.trim() ? '' : text.trim());
 
   function create() {
     if (!name.trim()) return;
-    const e = app.addEntity({ name: name.trim(), type, description: description(), anchors: [anchor()] });
+    const e = app.addEntity({ name: name.trim(), type, anchors: [anchor()] });
     app.openEntity(e.id);
     done();
   }
 
-  function describe() {
-    const e = app.entity(target);
-    if (!e) return;
-    const t = text.trim();
-    if (t) e.description = e.description ? `${e.description}\n\n${t}` : t;
-    e.anchors.push(anchor());
-    app.openEntity(e.id);
-    done();
-  }
-
-  function alias() {
-    const e = app.entity(target);
-    if (!e) return;
-    const a = clean(text);
-    if (a && !e.aliases.includes(a) && a !== e.name) e.aliases.push(a);
+  function add() {
+    if (!app.entity(target)) return;
+    app.addBox(target, anchor());
     done();
   }
 
@@ -84,10 +52,15 @@
     done();
   }
 
+  function startAdd() {
+    mode = 'add';
+    target = app.boxTargetId ?? app.selectedEntityId ?? '';
+  }
+
   function startChapter() {
     mode = 'chapter';
     chapterTarget = app.adv.session.current && !app.chapterById.get(app.adv.session.current)?.anchors.length ? app.adv.session.current : '';
-    chapterTitle = short ? clean(text) : '';
+    chapterTitle = short ? clean(sel.text) : '';
   }
 
   function done() {
@@ -103,22 +76,11 @@
 <svelte:window {onkeydown} />
 
 <div class="popover" style:left="{sel.x}px" style:top="{sel.y}px" role="dialog" aria-label="Selection actions">
-  {#if sel.anchor.kind === 'pdf'}
-    <div class="textrow">
-      {#if text || isBox}
-        <textarea bind:value={text} rows={Math.min(5, Math.max(1, text.split('\n').length))} placeholder="(no text — type it, or read it with OCR)"></textarea>
-      {/if}
-      {#if isBox}
-        <button onclick={readBox} disabled={reading} title="Recognise the text inside the box">{reading ? 'Reading…' : '👁 OCR'}</button>
-      {/if}
-    </div>
-  {/if}
   {#if mode === 'menu'}
     <div class="row">
       <button onclick={() => (mode = 'new')}>＋ New entity</button>
       {#if app.adv.entities.length}
-        <button onclick={() => ((mode = 'describe'), (target = app.selectedEntityId ?? ''))}>¶ Add to entity…</button>
-        {#if short}<button onclick={() => ((mode = 'alias'), (target = app.selectedEntityId ?? ''))}>≈ Alias of…</button>{/if}
+        <button onclick={startAdd}>▭ Add to entity…</button>
       {/if}
       <button onclick={startChapter}>§ Chapter location…</button>
       <button class="ghost" onclick={onclose}>✕</button>
@@ -130,16 +92,16 @@
       <select bind:value={type}>
         {#each ENTITY_TYPES as t (t)}<option value={t}>{t}</option>{/each}
       </select>
-      <button type="submit" disabled={!name.trim()}>{description() ? 'Create with this description' : 'Create'}</button>
+      <button type="submit" disabled={!name.trim()}>Create</button>
       <button type="button" class="ghost" onclick={() => (mode = 'menu')}>←</button>
     </form>
-  {:else if mode === 'describe' || mode === 'alias'}
-    <form onsubmit={(e) => (e.preventDefault(), mode === 'alias' ? alias() : describe())}>
+  {:else if mode === 'add'}
+    <form onsubmit={(e) => (e.preventDefault(), add())}>
       <select bind:value={target}>
         <option value="" disabled>Choose entity…</option>
         {#each sortedEntities as e (e.id)}<option value={e.id}>{e.name}</option>{/each}
       </select>
-      <button type="submit" disabled={!target}>{mode === 'alias' ? 'Add alias' : text.trim() ? 'Append text & link' : 'Link this passage'}</button>
+      <button type="submit" disabled={!target}>Add {sel.anchor.kind === 'pdf' ? 'box' : 'passage'}</button>
       <button type="button" class="ghost" onclick={() => (mode = 'menu')}>←</button>
     </form>
   {:else if mode === 'chapter'}
@@ -179,17 +141,11 @@
     width: min(520px, 92vw);
   }
   .row,
-  form,
-  .textrow {
+  form {
     display: flex;
     flex-wrap: wrap;
     gap: 0.3rem;
     align-items: flex-start;
-  }
-  textarea {
-    flex: 1;
-    font-size: 0.85rem;
-    min-width: 0;
   }
   input {
     flex: 1;
