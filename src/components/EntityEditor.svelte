@@ -32,8 +32,18 @@
     {#if !app.flatChapters.length}<span class="hint">No chapters defined.</span>{/if}
     <div class="chapters">
       {#each app.flatChapters as f (f.chapter.id)}
-        <label style:padding-left="{f.depth}rem">
-          <input type="checkbox" checked={e.chapters.includes(f.chapter.id)} onchange={() => toggle(e.chapters, f.chapter.id)} />
+        {@const via = f.path.find((p) => e.chapters.includes(p))}
+        <label
+          style:padding-left="{f.depth}rem"
+          class:inherited={via}
+          title={via ? `Included with “${app.chapterById.get(via)?.title ?? via}”` : undefined}
+        >
+          <input
+            type="checkbox"
+            checked={!!via || e.chapters.includes(f.chapter.id)}
+            disabled={!!via}
+            onchange={() => toggle(e.chapters, f.chapter.id)}
+          />
           {f.chapter.title}
         </label>
       {/each}
@@ -102,10 +112,13 @@
     font-size: 0.85rem;
     color: var(--muted);
   }
+  label.inherited {
+    color: var(--muted);
+  }
   .chapters {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
-    gap: 0.1rem 0.6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
   }
   .small {
     font-size: 0.75rem;
