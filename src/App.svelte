@@ -14,6 +14,16 @@
   import BoxViewer from './components/BoxViewer.svelte';
   import SelectionPopover from './components/SelectionPopover.svelte';
   import { Toolbar, DropdownMenu } from 'bits-ui';
+  import { CLEARANCES } from './lib/model/types';
+
+  const CLEARANCE_NAMES: Record<string, string> = {
+    IR: 'Infrared', R: 'Red', O: 'Orange', Y: 'Yellow', G: 'Green', B: 'Blue', I: 'Indigo', V: 'Violet', U: 'Ultraviolet',
+  };
+  /** swatches for the tint menu (dark scheme, light scheme); the same colours as in app.css */
+  const TINTS: Record<string, [string, string]> = {
+    IR: ['#b4b4b4', '#4a4a4a'], R: ['#ff7b7b', '#c62828'], O: ['#ffad5c', '#c25400'], Y: ['#ffe066', '#8a6d00'], G: ['aquamarine', '#0f766e'],
+    B: ['#7cc4ff', '#1864ab'], I: ['#a5adff', '#3b3fc4'], V: ['#d4a6ff', '#7b2cbf'], U: ['#f4f4f4', '#151515'],
+  };
 
   let pending = $state<PendingSelection | null>(null);
   let fileInput = $state<HTMLInputElement>();
@@ -107,7 +117,7 @@
 
 <header class="top">
   <span class="logo" title="Paradash — The Computer is your friend">Paradash</span>
-  <input class="title" bind:value={app.adv.title} readonly={!app.editing} aria-label="Adventure title" />
+  <input class="title" bind:value={app.adv.title} placeholder="Adventure title" title="Adventure title (click to rename)" aria-label="Adventure title" />
   <span class="spacer"></span>
   <input bind:this={fileInput} type="file" accept=".xml,.pdf,application/pdf" multiple hidden onchange={(e) => openFiles(e.currentTarget.files)} />
   <Toolbar.Root class="bar" aria-label="Paradash">
@@ -136,6 +146,17 @@
         <DropdownMenu.Content class="dropdown" align="end" sideOffset={4}>
           <DropdownMenu.Item class="item" onSelect={() => reset(false)}>New empty adventure</DropdownMenu.Item>
           <DropdownMenu.Item class="item" onSelect={() => reset(true)}>Load sample adventure</DropdownMenu.Item>
+          <DropdownMenu.Separator class="sep" />
+          <DropdownMenu.Group>
+            <DropdownMenu.GroupHeading class="heading">Tint (clearance)</DropdownMenu.GroupHeading>
+            <DropdownMenu.RadioGroup class="tints" value={layout.tint} onValueChange={(v: string) => (layout.tint = v)}>
+              {#each CLEARANCES as c (c)}
+                <DropdownMenu.RadioItem class="tint" value={c} title="{CLEARANCE_NAMES[c]} clearance" closeOnSelect={false}>
+                  <span class="sw" style:--sw-d={TINTS[c][0]} style:--sw-l={TINTS[c][1]}></span>{c}
+                </DropdownMenu.RadioItem>
+              {/each}
+            </DropdownMenu.RadioGroup>
+          </DropdownMenu.Group>
         </DropdownMenu.Content>
       </DropdownMenu.Root>
     </div>
@@ -234,10 +255,11 @@
     border: 1px solid transparent;
     font-size: 1.05rem;
     font-weight: 600;
-    min-width: 16rem;
+    flex: 0 1 26rem;
+    min-width: 10rem;
   }
-  .title:not([readonly]):hover,
-  .title:not([readonly]):focus {
+  .title:hover,
+  .title:focus {
     border-color: var(--line);
   }
   .spacer {

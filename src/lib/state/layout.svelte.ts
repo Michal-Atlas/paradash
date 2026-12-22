@@ -10,10 +10,12 @@ interface LayoutData {
   boxPageW: number;
   /** edit mode (every editing control shown) or play mode (all of them hidden) */
   editing: boolean;
+  /** accent colour: one of the security clearances (IR R O Y G B I V U) */
+  tint: string;
 }
 
 const KEY = 'paradash.layout';
-const DEFAULT: LayoutData = { show: { chapters: true, source: true, panel: true }, chaptersW: 240, panelW: 440, boxPageW: 1000, editing: true };
+const DEFAULT: LayoutData = { show: { chapters: true, source: true, panel: true }, chaptersW: 240, panelW: 440, boxPageW: 1000, editing: true, tint: 'G' };
 
 function load(): LayoutData {
   try {
@@ -53,6 +55,13 @@ class Layout {
     this.#d.editing = v;
   }
 
+  get tint() {
+    return this.#d.tint;
+  }
+  set tint(v: string) {
+    this.#d.tint = v;
+  }
+
   get boxPageW() {
     return this.#d.boxPageW;
   }
@@ -70,6 +79,9 @@ class Layout {
 
   constructor() {
     $effect.root(() => {
+      $effect(() => {
+        if (typeof document !== 'undefined') document.documentElement.dataset.tint = this.#d.tint;
+      });
       $effect(() => {
         const s = JSON.stringify(this.#d);
         try {
