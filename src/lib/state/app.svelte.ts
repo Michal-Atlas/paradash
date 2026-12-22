@@ -3,7 +3,8 @@ import { emptyAdventure, newEntity, type Adventure, type Anchor, type Chapter, t
 import { parseAdventure, serializeAdventure } from '../model/xml';
 import { openPdf, outlineToChapters, slugify, type PDFDocumentProxy } from '../pdf/pdf';
 import { layout } from './layout.svelte';
-import { forgetOcr, loadPdf, loadSavedXml, savePdf, saveXml, sha256Hex } from './persist';
+import { forgetOcr, loadPdf, loadSavedXml, onSavedElsewhere, savePdf, sha256Hex, updateSavedXml } from './persist';
+import { mergeAdventures } from '../model/merge';
 
 export type Tab = 'play' | 'entities' | 'xml';
 
@@ -14,6 +15,13 @@ export interface HoverState {
   item: HoverItem;
   rect: { left: number; top: number; bottom: number; right: number };
   anchor: Element;
+}
+
+/** “A”, “A and B”, “A, B and 2 more” */
+function list(names: string[]): string {
+  const q = names.map((n) => (n.startsWith('chapter') || n.startsWith('the ') ? n : `“${n}”`));
+  if (q.length <= 2) return q.join(' and ');
+  return `${q.slice(0, 2).join(', ')} and ${q.length - 2} more`;
 }
 
 function uniqueId(base: string, taken: Iterable<string>): string {
@@ -37,6 +45,8 @@ class AppState {
   /** Source viewers watch this to scroll; nonce forces re-trigger. */
   jump = $state<{ anchor: Anchor; nonce: number } | null>(null);
   error = $state<string | null>(null);
+  /** short message, e.g. about edits merged from another tab */
+  notice = $state<string | null>(null);
   /** box shown full screen (with the boxes it can step through) */
   fullscreen = $state.raw<{ anchors: Anchor[]; index: number } | null>(null);
   loaded = $state(false);
@@ -60,7 +70,16 @@ class AppState {
   /** a chapter whose location the next box drawn on the PDF becomes */
   locateChapterId = $state<string | null>(null);
 
+  // ---- saving, shared with other tabs
+  // `#base` is the adventure as this tab last read it from or wrote it to the browser's storage.
+  // Each save reads what is stored first: if another tab saved meanwhile, both sides' changes are
+  // merged (see model/merge.ts) and the result is stored and shown here.
+  #base: Adventure = emptyAdventure();
+  #baseXml: string | undefined;
+  /** the next save replaces what is stored (after New, Open or the sample) instead of merging */
+  #replace = false;
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
+  #pdfSha: string | undefined;
 
   constructor() {
     $effect.root(() => {
@@ -68,7 +87,8 @@ class AppState {
         if (!this.loaded) return;
         const xml = serializeAdventure(this.adv);
         clearTimeout(this.#saveTimer);
-        this.#saveTimer = setTimeout(() => saveXml(xml).catch((e) => (this.error = String(e))), 400);
+        if (xml === this.#baseXml && !this.#replace) return;
+        this.#saveTimer = setTimeout(() => this.#save().catch((e) => (this.error = String(e))), 400);
       });
     });
   }
@@ -77,12 +97,82 @@ class AppState {
     forgetOcr().catch(() => {});
     try {
       const xml = await loadSavedXml();
-      if (xml) await this.loadXml(xml);
-      else await this.loadSample();
+      if (xml) {
+        await this.loadXml(xml);
+        this.#replace = false;
+        this.#setBase(xml);
+      } else await this.loadSample();
     } catch (e) {
       this.error = `Could not restore saved adventure: ${e}`;
     }
+    onSavedElsewhere(() => this.#syncFromOtherTab().catch((e) => (this.error = String(e))));
     this.loaded = true;
+  }
+
+  #setBase(xml: string) {
+    this.#baseXml = xml;
+    this.#base = parseAdventure(xml);
+  }
+
+  #snapshot(): Adventure {
+    return $state.snapshot(this.adv) as Adventure;
+  }
+
+  async #save() {
+    const mine = this.#snapshot();
+    const mineXml = serializeAdventure(mine);
+    const replace = this.#replace;
+    const [base, baseXml] = [this.#base, this.#baseXml];
+    let out = mineXml;
+    let merged: ReturnType<typeof mergeAdventures> | null = null;
+    await updateSavedXml((stored) => {
+      out = mineXml;
+      merged = null;
+      if (replace || stored === undefined || stored === baseXml || stored === mineXml) return mineXml;
+      let theirs: Adventure;
+      try {
+        theirs = parseAdventure(stored);
+      } catch {
+        return mineXml;
+      }
+      merged = mergeAdventures(base, mine, theirs, 'mine');
+      out = serializeAdventure(merged.adv);
+      return out;
+    });
+    if (replace) this.#replace = false;
+    this.#setBase(out);
+    if (merged) {
+      const { adv, conflicts } = merged as ReturnType<typeof mergeAdventures>;
+      this.#show(adv, mine);
+      if (conflicts.length) this.notice = `Another tab also changed ${list(conflicts)}; the change made here was kept.`;
+    }
+  }
+
+  /** Another tab saved: merge what it stored into what is shown here. */
+  async #syncFromOtherTab() {
+    if (this.#replace) return;
+    const stored = await loadSavedXml();
+    if (!stored || stored === this.#baseXml) return;
+    const theirs = parseAdventure(stored);
+    const mine = this.#snapshot();
+    const { adv, conflicts } = mergeAdventures(this.#base, mine, theirs, 'theirs');
+    this.#setBase(stored);
+    this.#show(adv, mine);
+    if (conflicts.length) this.notice = `Another tab changed ${list(conflicts)} while you were changing it here; its version is shown now.`;
+  }
+
+  /** Shows a merged adventure, keeping edits made here since `from` was taken. */
+  #show(next: Adventure, from: Adventure) {
+    const now = this.#snapshot();
+    const nowXml = serializeAdventure(now);
+    const result = nowXml === serializeAdventure(from) ? next : mergeAdventures(from, now, next, 'mine').adv;
+    if (serializeAdventure(result) !== nowXml) this.adv = result;
+    if (result.source.sha256 && result.source.sha256 !== this.#pdfSha) this.#openStoredPdf(result.source.sha256);
+  }
+
+  async #openStoredPdf(sha: string) {
+    const bytes = await loadPdf(sha);
+    if (bytes && this.adv.source.sha256 === sha) await this.setPdf(await openPdf(bytes), sha);
   }
 
   async loadSample() {
@@ -95,8 +185,10 @@ class AppState {
     await this.loadXml(xml);
   }
 
+  /** Replaces the adventure (Open, New, the sample); it is then saved as it is, not merged. */
   async loadXml(xml: string) {
     const adv = parseAdventure(xml);
+    this.#replace = true;
     this.adv = adv;
     this.selectedEntityId = null;
     this.setPdf(null);
@@ -108,10 +200,11 @@ class AppState {
 
   async setPdf(doc: PDFDocumentProxy | null, sha?: string) {
     this.pdf = doc;
-    void sha;
+    this.#pdfSha = doc ? sha : undefined;
   }
 
   newAdventure() {
+    this.#replace = true;
     this.adv = emptyAdventure();
     this.setPdf(null);
     this.selectedEntityId = null;

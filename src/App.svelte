@@ -148,6 +148,12 @@
     <button class="icon" onclick={() => (app.error = null)}>✕</button>
   </div>
 {/if}
+{#if app.notice}
+  <div class="banner note">
+    {app.notice}
+    <button class="icon" title="Dismiss" onclick={() => (app.notice = null)}>✕</button>
+  </div>
+{/if}
 {#if app.pdfMissing}
   <div class="banner">
     This adventure uses the PDF <b>{app.adv.source.name}</b>, which isn't loaded in this browser.
@@ -244,6 +250,11 @@
     display: flex;
     gap: 0.6rem;
     align-items: center;
+  }
+  .banner.note {
+    background: var(--note-bg);
+    border-color: var(--accent);
+    justify-content: space-between;
   }
   .banner.err {
     background: var(--danger-bg);

@@ -1,4 +1,4 @@
-import { createStore, get, set, del, delMany, keys } from 'idb-keyval';
+import { createStore, get, set, del, delMany, keys, update } from 'idb-keyval';
 
 const store = typeof indexedDB !== 'undefined' ? createStore('paradash', 'kv') : undefined;
 
@@ -6,8 +6,21 @@ export async function loadSavedXml(): Promise<string | undefined> {
   return store ? get<string>('adventure', store) : undefined;
 }
 
-export async function saveXml(xml: string): Promise<void> {
-  if (store) await set('adventure', xml, store);
+/**
+ * Reads the saved adventure and writes what `decide` makes of it, in one IndexedDB transaction,
+ * so no other tab can save in between. Other open tabs are then told that it changed.
+ */
+export async function updateSavedXml(decide: (stored: string | undefined) => string): Promise<void> {
+  if (!store) return;
+  await update<string>('adventure', decide, store);
+  channel?.postMessage('saved');
+}
+
+const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('paradash') : undefined;
+
+/** Calls `fn` whenever another tab saves the adventure. */
+export function onSavedElsewhere(fn: () => void) {
+  channel?.addEventListener('message', (ev) => ev.data === 'saved' && fn());
 }
 
 export async function clearSaved(): Promise<void> {
