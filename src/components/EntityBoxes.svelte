@@ -86,7 +86,7 @@
             <button class="icon danger" title="Remove this box" onclick={() => anchors.splice(i, 1)}>✕</button>
           </div>
         {/if}
-        {#if width}<AnchorPreview anchor={a} {pageW} showPage={false} />{/if}
+        {#if width}<AnchorPreview anchor={a} {pageW} showPage={false} group={anchors} />{/if}
       </div>
     {/each}
   </div>

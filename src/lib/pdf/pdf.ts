@@ -40,6 +40,44 @@ export function renderPageCanvas(doc: PDFDocumentProxy, pageNo: number): Promise
   return p;
 }
 
+/** Renders just the (padded) box region of a page at `scale` (sharp at any size; nothing else is rendered). */
+export async function renderRegion(doc: PDFDocumentProxy, pageNo: number, rects: Rect[], scale: number): Promise<HTMLCanvasElement> {
+  const page = await doc.getPage(pageNo);
+  const vp = page.getViewport({ scale });
+  const u = rects.length ? unionRect(rects) : { x: 0, y: 0, w: 1, h: 1 };
+  const x0 = Math.max(0, u.x - BOX_PAD), y0 = Math.max(0, u.y - BOX_PAD);
+  const x1 = Math.min(1, u.x + u.w + BOX_PAD), y1 = Math.min(1, u.y + u.h + BOX_PAD);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round((x1 - x0) * vp.width));
+  canvas.height = Math.max(1, Math.round((y1 - y0) * vp.height));
+  await page.render({ canvas, viewport: vp, transform: [1, 0, 0, 1, -x0 * vp.width, -y0 * vp.height] }).promise;
+  return canvas;
+}
+
+/** Size of a page at scale 1 (PDF points). */
+export async function pageSize(doc: PDFDocumentProxy, pageNo: number): Promise<{ w: number; h: number }> {
+  const vp = (await doc.getPage(pageNo)).getViewport({ scale: 1 });
+  return { w: vp.width, h: vp.height };
+}
+
+/** Draws `src` into `target` turned by `deg` degrees clockwise, at CSS size cssW×cssH of the turned result. */
+export function drawTurned(src: HTMLCanvasElement, target: HTMLCanvasElement, deg: number, cssW: number, cssH: number) {
+  const dpr = window.devicePixelRatio || 1;
+  target.width = Math.round(cssW * dpr);
+  target.height = Math.round(cssH * dpr);
+  target.style.width = `${Math.round(cssW)}px`;
+  target.style.height = `${Math.round(cssH)}px`;
+  const ctx = target.getContext('2d')!;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, target.width, target.height);
+  const [bw] = rotatedSize(src.width, src.height, deg);
+  const k = target.width / bw;
+  ctx.translate(target.width / 2, target.height / 2);
+  ctx.rotate((deg * Math.PI) / 180);
+  ctx.drawImage(src, (-src.width * k) / 2, (-src.height * k) / 2, src.width * k, src.height * k);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
 export function unionRect(rects: Rect[]): Rect {
   const x0 = Math.min(...rects.map((r) => r.x));
   const y0 = Math.min(...rects.map((r) => r.y));

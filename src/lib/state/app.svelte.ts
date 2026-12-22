@@ -38,6 +38,8 @@ class AppState {
   /** Source viewers watch this to scroll; nonce forces re-trigger. */
   jump = $state<{ anchor: Anchor; nonce: number } | null>(null);
   error = $state<string | null>(null);
+  /** box shown full screen (with the boxes it can step through) */
+  fullscreen = $state.raw<{ anchors: Anchor[]; index: number } | null>(null);
   loaded = $state(false);
 
   entityById = $derived(new Map(this.adv.entities.map((e) => [e.id, e])));
@@ -159,6 +161,13 @@ class AppState {
     this.selectedEntityId = id;
     this.tab = 'entities';
     this.closeHovers();
+  }
+
+  /** Shows a box full screen; ‹ › step through `group` (e.g. all boxes of the entity). */
+  openFullscreen(anchor: Anchor, group: Anchor[] = [anchor]) {
+    const pdf: Anchor[] = group.filter((a) => a.kind === 'pdf');
+    this.closeHovers();
+    this.fullscreen = { anchors: pdf, index: Math.max(0, pdf.indexOf(anchor)) };
   }
 
   goTo(anchor: Anchor) {
