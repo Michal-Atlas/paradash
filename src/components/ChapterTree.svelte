@@ -85,7 +85,7 @@
       {:else}No chapters yet. Switch to edit mode to add some.{/if}
     </p>
   {:else if editing}
-    <p class="hint small">Drag a chapter by its ⠿ handle onto another to make it a subchapter, or onto a row's top or bottom edge to move it there. ⌖ then draw a box on the PDF to mark where the chapter is; ⌀ removes it.</p>
+    <p class="hint small">Drag a chapter by its ⠿ handle onto another to make it a subchapter, or onto a row's top or bottom edge to move it there. ⤴ jumps to the chapter in the PDF. ⌖ then draw a box on the PDF to mark where the chapter is; ⌀ removes it.</p>
   {:else}
     <p class="hint small">Click a chapter to play it; double-click to jump to it in the PDF.</p>
   {/if}
@@ -115,6 +115,12 @@
             onpointerup={() => (armed = null)}>⠿</span
           >
           <input class="title" bind:value={c.title} onfocus={() => app.setCurrent(c.id)} />
+          <button
+            class="icon"
+            disabled={!c.anchors.length && !c.page}
+            title={c.anchors.length || c.page ? 'Show this chapter in the PDF' : 'No location or page to jump to'}
+            onclick={() => (app.setCurrent(c.id), app.goToChapter(c.id))}>⤴</button
+          >
           <button
             class="icon"
             class:on={app.locateChapterId === c.id}
