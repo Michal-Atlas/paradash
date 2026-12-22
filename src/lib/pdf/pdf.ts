@@ -50,6 +50,15 @@ export function unionRect(rects: Rect[]): Rect {
 
 /** Draws the anchored region (padded) of a PDF page into `target`, at most maxW CSS px wide.
  *  Returns the drawn region as page fractions (to position overlays on the crop). */
+/** Size of the bounding box of a w×h rectangle turned by `deg` degrees. */
+export function rotatedSize(w: number, h: number, deg: number): [number, number] {
+  const a = (deg * Math.PI) / 180;
+  const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+  // snap exact quarter turns (cos(90°) is not exactly 0 in floating point)
+  const r = (n: number) => (Math.abs(n) < 1e-9 ? 0 : n);
+  return [r(w * c) + r(h * s), r(w * s) + r(h * c)];
+}
+
 /** margin added around a drawn box when it is cropped for a preview (page fraction) */
 export const BOX_PAD = 0.004;
 
@@ -62,6 +71,8 @@ export async function drawRegion(
   maxH = 260,
   /** draw at this CSS width of the whole page (so several crops share one scale) instead of fitting maxW/maxH */
   pageW?: number,
+  /** degrees clockwise to turn the crop (for boxes around sideways or tilted text) */
+  rotate = 0,
 ): Promise<Rect> {
   const src = await renderPageCanvas(doc, pageNo);
   const pad = BOX_PAD;
@@ -70,14 +81,25 @@ export async function drawRegion(
   const y = Math.max(0, u.y - pad) * src.height;
   const w = Math.min(1, u.w + 2 * pad) * src.width;
   const h = Math.min(1 - Math.max(0, u.y - pad), u.h + 2 * pad) * src.height;
-  const k = pageW ? pageW / src.width : Math.min(maxW / w, maxH / h, 1.25);
+  const [bw, bh] = rotatedSize(w, h, rotate);
+  const k = pageW ? pageW / src.width : Math.min(maxW / bw, maxH / bh, 1.25);
   const dpr = window.devicePixelRatio || 1;
-  target.width = Math.round(w * k * dpr);
-  target.height = Math.round(h * k * dpr);
-  target.style.width = `${Math.round(w * k)}px`;
-  target.style.height = `${Math.round(h * k)}px`;
+  target.width = Math.round(bw * k * dpr);
+  target.height = Math.round(bh * k * dpr);
+  target.style.width = `${Math.round(bw * k)}px`;
+  target.style.height = `${Math.round(bh * k)}px`;
   const ctx = target.getContext('2d')!;
-  ctx.drawImage(src, x, y, w, h, 0, 0, target.width, target.height);
+  if (!(rotate % 360)) ctx.drawImage(src, x, y, w, h, 0, 0, target.width, target.height);
+  else {
+    // turn around the crop's centre; corners uncovered by a tilt are filled with the paper colour
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, target.width, target.height);
+    ctx.translate(target.width / 2, target.height / 2);
+    ctx.rotate((rotate * Math.PI) / 180);
+    const s = k * dpr;
+    ctx.drawImage(src, x, y, w, h, (-w * s) / 2, (-h * s) / 2, w * s, h * s);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
   return { x: x / src.width, y: y / src.height, w: w / src.width, h: h / src.height };
 }
 

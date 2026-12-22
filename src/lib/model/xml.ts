@@ -40,7 +40,12 @@ function parseRects(s: string | null): Rect[] {
 function parseAnchors(el: Element): Anchor[] {
   return kids(el, 'anchor').map((a) =>
     a.hasAttribute('page')
-      ? { kind: 'pdf', page: Number(a.getAttribute('page')), rects: parseRects(a.getAttribute('rects')) }
+      ? {
+          kind: 'pdf',
+          page: Number(a.getAttribute('page')),
+          rects: parseRects(a.getAttribute('rects')),
+          ...(Number(a.getAttribute('rotate')) ? { rotate: Number(a.getAttribute('rotate')) } : {}),
+        }
       : { kind: 'text', start: Number(a.getAttribute('start')), end: Number(a.getAttribute('end')) },
   );
 }
@@ -162,7 +167,7 @@ const fmt = (n: number) => String(Math.round(n * 10000) / 10000);
 
 function anchorXml(a: Anchor, ind: string): string {
   return a.kind === 'pdf'
-    ? `${ind}<anchor${attrs({ page: a.page, rects: a.rects.map((r) => [r.x, r.y, r.w, r.h].map(fmt).join(',')).join(';') })}/>\n`
+    ? `${ind}<anchor${attrs({ page: a.page, rects: a.rects.map((r) => [r.x, r.y, r.w, r.h].map(fmt).join(',')).join(';'), rotate: a.rotate ? fmt(a.rotate) : undefined })}/>\n`
     : `${ind}<anchor${attrs({ start: a.start, end: a.end })}/>\n`;
 }
 

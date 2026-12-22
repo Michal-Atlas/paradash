@@ -21,11 +21,18 @@
     // reset on each new selection
     const t = sel.text;
     mode = 'menu';
+    rot = 0;
     name = clean(t).length <= 48 ? clean(t) : '';
   });
 
   const sortedEntities = $derived([...app.adv.entities].sort((a, b) => a.name.localeCompare(b.name)));
-  const anchor = () => $state.snapshot(sel.anchor);
+  /** degrees to turn a PDF box's content in previews (for sideways text) */
+  let rot = $state(0);
+  const turn = (d: number) => (rot = ((((rot + d + 180) % 360) + 360) % 360) - 180);
+  const anchor = () => {
+    const a = $state.snapshot(sel.anchor);
+    return a.kind === 'pdf' && rot ? { ...a, rotate: rot } : a;
+  };
 
   function create() {
     if (!name.trim()) return;
@@ -85,6 +92,14 @@
       <button onclick={startChapter}>§ Chapter location…</button>
       <button class="ghost" onclick={onclose}>✕</button>
     </div>
+    {#if sel.anchor.kind === 'pdf'}
+      <div class="row rot">
+        <span>Text in the box is turned?</span>
+        <button class="icon" title="Turn the preview left 90°" onclick={() => turn(-90)}>⟲</button>
+        <button class="icon" title="Turn the preview right 90°" onclick={() => turn(90)}>⟳</button>
+        <span class:on={rot}>{rot ? `preview turned ${rot}°` : 'not turned'}</span>
+      </div>
+    {/if}
   {:else if mode === 'new'}
     <form onsubmit={(e) => (e.preventDefault(), create())}>
       <!-- svelte-ignore a11y_autofocus -->
@@ -146,6 +161,14 @@
     flex-wrap: wrap;
     gap: 0.3rem;
     align-items: flex-start;
+  }
+  .rot {
+    font-size: 0.8rem;
+    color: var(--muted);
+    align-items: center;
+  }
+  .rot .on {
+    color: var(--warn);
   }
   input {
     flex: 1;

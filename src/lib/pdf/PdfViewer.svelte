@@ -3,6 +3,7 @@
   import type { PendingSelection } from '../selection';
   import type { Rect } from '../model/types';
   import PdfPage from './PdfPage.svelte';
+  import { tick } from 'svelte';
 
   let { onselect }: { onselect: (s: PendingSelection | null) => void } = $props();
 
@@ -134,6 +135,50 @@
     return 1;
   }
 
+  // ------------------------------------------------------------ page number & keeping the place
+
+  /** page shown in the toolbar (the one a third of the way down the view) */
+  let page = $state(1);
+  /** where the reader is: the page at the top of the view and how far into it (0..1) */
+  function readPos(): { page: number; frac: number } | null {
+    if (!scroller || !scroller.clientHeight) return null;
+    const top = scroller.scrollTop;
+    for (const el of scroller.querySelectorAll<HTMLElement>('.page'))
+      if (el.offsetTop + el.offsetHeight > top)
+        return { page: Number(el.dataset.page), frac: Math.max(0, (top - el.offsetTop) / el.offsetHeight) };
+    return null;
+  }
+  function restorePos(pos: { page: number; frac: number }) {
+    const el = scroller?.querySelector<HTMLElement>(`.page[data-page="${pos.page}"]`);
+    if (el && scroller) scroller.scrollTop = el.offsetTop + pos.frac * el.offsetHeight;
+  }
+  /** last known place, kept while the pane is hidden or being resized */
+  let place: { page: number; frac: number } | null = null;
+  let restoring = false;
+  function onscroll() {
+    if (restoring) return;
+    place = readPos() ?? place;
+    page = currentPage();
+  }
+  // Resizing the pane or zooming changes every page's height; keep the same spot in view.
+  $effect.pre(() => {
+    void scale;
+    const pos = readPos() ?? place;
+    if (!pos) return;
+    restoring = true;
+    tick().then(() => {
+      restorePos(pos);
+      requestAnimationFrame(() => (restoring = false));
+    });
+  });
+
+  function goToPage(n: number) {
+    const p = Math.min(doc.numPages, Math.max(1, Math.round(n) || 1));
+    const el = scroller?.querySelector<HTMLElement>(`.page[data-page="${p}"]`);
+    if (el && scroller) scroller.scrollTop = el.offsetTop - 8;
+    page = p;
+  }
+
 </script>
 
 <div class="toolbar">
@@ -142,8 +187,21 @@
   <button onclick={() => (zoom = Math.min(4, zoom + 0.15))} title="Zoom in">+</button>
   <button onclick={() => (zoom = 1)} title="Fit width">Fit</button>
   <span class="sep"></span>
+  <label class="pageno" title="Current page — type a number to go there">
+    🗎
+    <input
+      type="number"
+      min="1"
+      max={doc.numPages}
+      value={page}
+      onchange={(e) => goToPage(e.currentTarget.valueAsNumber)}
+      onkeydown={(e) => e.key === 'Enter' && goToPage(e.currentTarget.valueAsNumber)}
+    />
+    <span>/ {doc.numPages}</span>
+  </label>
+  <span class="sep"></span>
   <span class="muted">
-    {doc.numPages} pages · drag to draw a box{#if target}{' · '}<b>Shift</b>+drag adds a box to <b>{target.name}</b>{/if}
+    drag to draw a box{#if target}{' · '}<b>Shift</b>+drag adds a box to <b>{target.name}</b>{/if}
   </span>
   {#if added}<span class="added">✓ {added}</span>{/if}
 </div>
@@ -152,6 +210,7 @@
   class="scroller"
   bind:this={scroller}
   bind:clientWidth={measuredW}
+  {onscroll}
   {onpointerdown}
   {onpointermove}
   {onpointerup}
@@ -198,7 +257,17 @@
     cursor: crosshair;
     user-select: none;
   }
+  .pageno {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .pageno input {
+    width: 4.2em;
+    text-align: right;
+  }
   .scroller {
+    position: relative;
     flex: 1;
     overflow: auto;
     padding: 16px 125px 40vh;

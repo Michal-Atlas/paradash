@@ -13,7 +13,7 @@
   let canvas = $state<HTMLCanvasElement>();
 
   $effect(() => {
-    if (anchor.kind === 'pdf' && app.pdf && canvas) drawRegion(app.pdf, anchor.page, anchor.rects, canvas, maxW, maxH, pageW).catch(() => {});
+    if (anchor.kind === 'pdf' && app.pdf && canvas) drawRegion(app.pdf, anchor.page, anchor.rects, canvas, maxW, maxH, pageW, anchor.rotate ?? 0).catch(() => {});
   });
 
   const excerpt = $derived.by(() => {

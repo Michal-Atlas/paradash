@@ -39,7 +39,7 @@
       <button class="icon" title={e.pinned ? 'Unpin' : 'Pin'} onclick={() => (e.pinned = !e.pinned)}>{e.pinned ? '📌' : '📍'}</button>
       <button class="icon" title="Edit" onclick={() => app.openEntity(e.id)}>✎</button>
     </header>
-    <EntityBoxes entity={e} />
+    <EntityBoxes anchors={e.anchors} />
     {#if !e.anchors.length}<p class="muted">No boxes yet.</p>{/if}
     {#if e.chapters.length}
       <footer>{e.chapters.map((c) => app.chapterById.get(c)?.title ?? c).join(' · ')}</footer>

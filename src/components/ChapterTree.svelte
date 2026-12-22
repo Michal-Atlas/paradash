@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app } from '../lib/state/app.svelte';
+  import type { DropPlace } from '../lib/model/conditions';
 
   let editing = $state(false);
   let newTitle = $state('');
@@ -20,6 +21,48 @@
     newTitle = '';
   }
 
+  // ---- drag and drop: top quarter of a row = before, bottom quarter = after, middle = as subchapter
+  let dragId = $state<string | null>(null);
+  let over = $state<{ id: string; where: DropPlace } | null>(null);
+  let overEnd = $state(false);
+
+  function placeAt(ev: DragEvent): DropPlace {
+    const b = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+    const f = (ev.clientY - b.top) / b.height;
+    return f < 0.25 ? 'before' : f > 0.75 ? 'after' : 'inside';
+  }
+  /** a chapter can't go into itself or its own subchapters */
+  function allowed(target: string) {
+    const f = app.flatChapters.find((x) => x.chapter.id === target);
+    return !!dragId && dragId !== target && !f?.path.includes(dragId);
+  }
+  function ondragstart(ev: DragEvent, id: string) {
+    dragId = id;
+    ev.dataTransfer?.setData('text/plain', id);
+    if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
+  }
+  function ondragover(ev: DragEvent, id: string) {
+    if (!allowed(id)) return;
+    ev.preventDefault();
+    over = { id, where: placeAt(ev) };
+  }
+  function ondrop(ev: DragEvent, id: string) {
+    ev.preventDefault();
+    if (dragId && allowed(id)) app.dropChapter(dragId, id, placeAt(ev));
+    ondragend();
+  }
+  function dropAtEnd(ev: DragEvent) {
+    ev.preventDefault();
+    const last = app.adv.chapters.at(-1);
+    if (dragId && last && last.id !== dragId) app.dropChapter(dragId, last.id, 'after');
+    ondragend();
+  }
+  function ondragend() {
+    dragId = null;
+    over = null;
+    overEnd = false;
+  }
+
   const currentIdx = $derived(app.flatChapters.findIndex((f) => f.chapter.id === app.adv.session.current));
   function step(d: -1 | 1) {
     const f = app.flatChapters[currentIdx + d];
@@ -37,17 +80,32 @@
   {#if !app.adv.chapters.length}
     <p class="hint">No chapters yet. Add one below, draw a box around a heading in the PDF (or select pasted text) and pick “Chapter location…”, or import the PDF outline.</p>
   {:else}
-    <p class="hint small">Double-click a chapter to jump to it. Draw a box (or select pasted text) and pick “Chapter location…” to tie a chapter to the document.</p>
+    <p class="hint small">Double-click a chapter to jump to it. Drag a chapter onto another to make it a subchapter, or onto its top or bottom edge to move it there. Draw a box (or select pasted text) and pick “Chapter location…” to tie a chapter to the document.</p>
   {/if}
   <ul>
     {#each app.flatChapters as f (f.chapter.id)}
       {@const c = f.chapter}
-      <li class:current={c.id === app.adv.session.current} style:padding-left="{f.depth * 0.9 + 0.3}rem">
+      <li
+        class:current={c.id === app.adv.session.current}
+        class:dragging={dragId === c.id}
+        class:drop-before={over?.id === c.id && over.where === 'before'}
+        class:drop-after={over?.id === c.id && over.where === 'after'}
+        class:drop-inside={over?.id === c.id && over.where === 'inside'}
+        style:padding-left="{f.depth * 0.9 + 0.3}rem"
+        draggable={!editing}
+        ondragstart={(ev) => ondragstart(ev, c.id)}
+        ondragover={(ev) => ondragover(ev, c.id)}
+        ondragleave={() => over?.id === c.id && (over = null)}
+        ondrop={(ev) => ondrop(ev, c.id)}
+        {ondragend}
+      >
         {#if editing}
           <input class="title" bind:value={c.title} />
           <input class="page" type="number" min="1" placeholder="p." bind:value={c.page} title="PDF page" />
           <button class="icon" title="Move up" onclick={() => app.moveChapter(c.id, -1)}>↑</button>
           <button class="icon" title="Move down" onclick={() => app.moveChapter(c.id, 1)}>↓</button>
+          <button class="icon" title="Make it a subchapter of the chapter above" onclick={() => app.indentChapter(c.id)}>→</button>
+          {#if f.depth}<button class="icon" title="Move it out of its parent chapter" onclick={() => app.outdentChapter(c.id)}>←</button>{/if}
           <button class="icon" title="Add subchapter" onclick={() => add(c.id)}>＋</button>
           {#if c.anchors.length}
             <button class="icon" title="Forget this chapter's location{c.anchors.length > 1 ? 's' : ''} in the document" onclick={() => (c.anchors = [])}>⌖✕</button>
@@ -68,6 +126,17 @@
         {/if}
       </li>
     {/each}
+    {#if dragId && app.flatChapters.find((x) => x.chapter.id === dragId)?.depth}
+      <li
+        class="endzone"
+        class:drop-inside={overEnd}
+        ondragover={(ev) => (ev.preventDefault(), (overEnd = true))}
+        ondragleave={() => (overEnd = false)}
+        ondrop={dropAtEnd}
+      >
+        Drop here to make it a top-level chapter
+      </li>
+    {/if}
   </ul>
   {#if editing}
     <form onsubmit={(e) => (e.preventDefault(), add())}>
@@ -101,6 +170,31 @@
     display: flex;
     gap: 0.15rem;
     align-items: center;
+    border-top: 2px solid transparent;
+    border-bottom: 2px solid transparent;
+  }
+  li.dragging {
+    opacity: 0.4;
+  }
+  li.drop-before {
+    border-top-color: var(--accent);
+  }
+  li.drop-after {
+    border-bottom-color: var(--accent);
+  }
+  li.drop-inside {
+    outline: 2px dashed var(--accent);
+    outline-offset: -2px;
+    border-radius: 4px;
+  }
+  .endzone {
+    justify-content: center;
+    padding: 0.4rem;
+    margin-top: 0.3rem;
+    font-size: 0.8em;
+    color: var(--muted);
+    border: 1px dashed var(--line);
+    border-radius: 4px;
   }
   .ch {
     flex: 1;

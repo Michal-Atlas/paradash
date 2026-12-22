@@ -58,7 +58,7 @@
       <button class="small" title="Smaller boxes" onclick={() => layout.zoomBoxes(1 / 1.2)}>A−</button>
       <button class="small" title="Larger boxes" onclick={() => layout.zoomBoxes(1.2)}>A+</button>
     </legend>
-    <EntityBoxes entity={e} edit />
+    <EntityBoxes anchors={e.anchors} edit />
   </fieldset>
 
   {#if app.adv.source.kind === 'text'}

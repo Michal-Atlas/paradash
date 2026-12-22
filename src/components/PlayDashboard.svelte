@@ -3,7 +3,7 @@
   import { ENTITY_TYPES } from '../lib/model/types';
   import EntityCard from './EntityCard.svelte';
   import ChoicesPanel from './ChoicesPanel.svelte';
-  import AnchorPreview from './AnchorPreview.svelte';
+  import EntityBoxes from './EntityBoxes.svelte';
   import { layout } from '../lib/state/layout.svelte';
 
   const cur = $derived(app.adv.session.current ? app.chapterById.get(app.adv.session.current) : undefined);
@@ -35,7 +35,7 @@
   {#if cur?.anchors.length}
     <details class="chsrc" open>
       <summary>Chapter location</summary>
-      <div class="chboxes">{#each cur.anchors as a, i (i)}<AnchorPreview anchor={a} maxW={900} maxH={600} showPage={false} />{/each}</div>
+      <EntityBoxes anchors={cur.anchors} edit overlay hint={false} />
     </details>
   {/if}
   <ChoicesPanel />
@@ -73,11 +73,6 @@
     color: var(--muted);
     font-size: 0.8rem;
     cursor: pointer;
-  }
-  .chboxes {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
   }
   .n {
     color: var(--muted);

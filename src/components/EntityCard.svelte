@@ -18,7 +18,7 @@
     {#if e.anchors[0]}<button class="icon" title="Show in source" onclick={() => app.goTo(e.anchors[0])}>⤴</button>{/if}
     <button class="icon" title="Edit" onclick={() => app.openEntity(e.id)}>✎</button>
   </header>
-  {#if open}<EntityBoxes entity={e} />{/if}
+  {#if open}<EntityBoxes anchors={e.anchors} />{/if}
 </article>
 
 <style>

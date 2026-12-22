@@ -1,5 +1,5 @@
 import { buildMatcher, type Matcher } from '../linker/matcher';
-import { activeVariants, flattenChapters, inPlay } from '../model/conditions';
+import { activeVariants, flattenChapters, indentChapter, inPlay, moveChapterTo, outdentChapter, type DropPlace } from '../model/conditions';
 import { emptyAdventure, newEntity, type Adventure, type Anchor, type Chapter, type Entity } from '../model/types';
 import { parseAdventure, serializeAdventure } from '../model/xml';
 import { openPdf, outlineToChapters, slugify, type PDFDocumentProxy } from '../pdf/pdf';
@@ -198,6 +198,19 @@ class AppState {
       return list.some((c) => visit(c.children));
     };
     visit(this.adv.chapters);
+  }
+
+  /** Drag and drop in the chapter list; `inside` makes it a subchapter of `target`. */
+  dropChapter(id: string, target: string, where: DropPlace): boolean {
+    return moveChapterTo(this.adv.chapters, id, target, where);
+  }
+
+  indentChapter(id: string) {
+    indentChapter(this.adv.chapters, id);
+  }
+
+  outdentChapter(id: string) {
+    outdentChapter(this.adv.chapters, id);
   }
 
   setCurrent(id: string | undefined) {
