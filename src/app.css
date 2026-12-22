@@ -113,6 +113,15 @@ textarea {
 input[type='number'] {
   font-family: var(--mono);
   font-size: 0.85em;
+  text-align: right;
+  /* no step arrows: in Firefox they cover the digits of narrow fields; arrow keys still step */
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 button {
   cursor: pointer;
