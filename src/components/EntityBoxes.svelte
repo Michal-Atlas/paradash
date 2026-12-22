@@ -21,6 +21,9 @@
     hint?: boolean;
   } = $props();
 
+  /** editing tools only in edit mode */
+  const tools = $derived(edit && app.editing);
+
   /** rough page height / width, to size boxes turned sideways before the page is measured */
   const ASPECT = 1.3;
 
@@ -62,8 +65,8 @@
 {#if anchors.length}
   <div class="boxes" bind:clientWidth={width}>
     {#each anchors as a, i (a)}
-      <div class="box" class:bar={edit && !overlay}>
-        {#if edit}
+      <div class="box" class:bar={tools && !overlay}>
+        {#if tools}
           <div class="tools" class:overlay>
             <span class="where">{i + 1} · p. {a.page}</span>
             <button class="icon" title="Move up" disabled={i === 0} onclick={() => move(i, -1)}>↑</button>
@@ -87,7 +90,7 @@
       </div>
     {/each}
   </div>
-{:else if edit && hint}
+{:else if tools && hint}
   <p class="hint">
     No boxes yet. Draw a box on the PDF and choose <b>Add to entity…</b>, or hold <b>Shift</b> while drawing to add it straight to
     <b>{app.entity(app.boxTargetId)?.name ?? 'the last entity you added a box to'}</b>.

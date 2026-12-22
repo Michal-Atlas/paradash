@@ -2,7 +2,9 @@
   import { app } from '../lib/state/app.svelte';
   import type { DropPlace } from '../lib/model/conditions';
 
-  let editing = $state(false);
+  const editing = $derived(app.editing);
+  /** the row whose drag handle is held (only that row is draggable, so the inputs stay usable) */
+  let armed = $state<string | null>(null);
   let newTitle = $state('');
 
   const counts = $derived(
@@ -58,6 +60,7 @@
     ondragend();
   }
   function ondragend() {
+    armed = null;
     dragId = null;
     over = null;
     overEnd = false;
@@ -75,12 +78,16 @@
     <h3>Chapters</h3>
     <button class="icon" title="Previous chapter" disabled={currentIdx <= 0} onclick={() => step(-1)}>▲</button>
     <button class="icon" title="Next chapter" disabled={currentIdx >= app.flatChapters.length - 1} onclick={() => step(1)}>▼</button>
-    <button class="icon" class:on={editing} title="Edit chapters" onclick={() => (editing = !editing)}>✎</button>
   </header>
   {#if !app.adv.chapters.length}
-    <p class="hint">No chapters yet. Add one below, draw a box around a heading in the PDF and pick “Chapter location…”, or import the PDF outline.</p>
+    <p class="hint">
+      {#if editing}No chapters yet. Add one below, draw a box around a heading in the PDF and pick “Chapter location…”, or import the PDF outline.
+      {:else}No chapters yet. Switch to edit mode to add some.{/if}
+    </p>
+  {:else if editing}
+    <p class="hint small">Drag a chapter by its ⠿ handle onto another to make it a subchapter, or onto a row's top or bottom edge to move it there. Draw a box on the PDF and pick “Chapter location…” to tie a chapter to the document.</p>
   {:else}
-    <p class="hint small">Double-click a chapter to jump to it. Drag a chapter onto another to make it a subchapter, or onto its top or bottom edge to move it there. Draw a box and pick “Chapter location…” to tie a chapter to the document.</p>
+    <p class="hint small">Click a chapter to play it; double-click to jump to it in the PDF.</p>
   {/if}
   <ul>
     {#each app.flatChapters as f (f.chapter.id)}
@@ -92,7 +99,7 @@
         class:drop-after={over?.id === c.id && over.where === 'after'}
         class:drop-inside={over?.id === c.id && over.where === 'inside'}
         style:padding-left="{f.depth * 0.9 + 0.3}rem"
-        draggable={!editing}
+        draggable={editing && armed === c.id}
         ondragstart={(ev) => ondragstart(ev, c.id)}
         ondragover={(ev) => ondragover(ev, c.id)}
         ondragleave={() => over?.id === c.id && (over = null)}
@@ -100,6 +107,13 @@
         {ondragend}
       >
         {#if editing}
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <span
+            class="handle"
+            title="Drag to move"
+            onpointerdown={() => (armed = c.id)}
+            onpointerup={() => (armed = null)}>⠿</span
+          >
           <input class="title" bind:value={c.title} />
           <input class="page" type="number" min="1" placeholder="p." bind:value={c.page} title="PDF page" />
           <button class="icon" title="Move up" onclick={() => app.moveChapter(c.id, -1)}>↑</button>
@@ -172,6 +186,12 @@
     align-items: center;
     border-top: 2px solid transparent;
     border-bottom: 2px solid transparent;
+  }
+  .handle {
+    cursor: grab;
+    color: var(--muted);
+    padding: 0 0.15rem;
+    user-select: none;
   }
   li.dragging {
     opacity: 0.4;

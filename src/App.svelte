@@ -103,8 +103,12 @@
 
 <header class="top">
   <span class="logo" title="Paradash — The Computer is your friend">◉ Paradash</span>
-  <input class="title" bind:value={app.adv.title} aria-label="Adventure title" />
+  <input class="title" bind:value={app.adv.title} readonly={!app.editing} aria-label="Adventure title" />
   <span class="spacer"></span>
+  <span class="mode" role="group" aria-label="Mode">
+    <button class:on={!app.editing} onclick={() => (app.editing = false)} title="Play mode: editing controls are hidden">▶ Play</button>
+    <button class:on={app.editing} onclick={() => (app.editing = true)} title="Edit mode: draw boxes, edit chapters and entities">✎ Edit</button>
+  </span>
   <span class="panes" role="group" aria-label="Panes">
     {#each PANES as [p, label, icon] (p)}
       <button class:on={layout.show[p]} onclick={() => layout.toggle(p)} title="{layout.show[p] ? 'Hide' : 'Show'} {label}">{icon} {label}</button>
@@ -161,7 +165,7 @@
     {/if}
     <aside class="right" class:grow={flexPane === 'panel'} style:width={flexPane === 'panel' ? null : `${layout.panelW}px`}>
       <nav class="tabs">
-        {#each TABS as [t, label] (t)}
+        {#each TABS.filter(([t]) => app.editing || t !== 'xml') as [t, label] (t)}
           <button class:on={app.tab === t} onclick={() => (app.tab = t)}>
             {label}{#if t === 'play'}<span class="n">{app.inPlayEntities.length}</span>{/if}{#if t === 'entities'}<span class="n">{app.adv.entities.length}</span>{/if}
           </button>
@@ -176,7 +180,7 @@
   {/if}
 </main>
 
-{#if pending}
+{#if pending && app.editing}
   <SelectionPopover sel={pending} onclose={() => (pending = null)} />
 {/if}
 <HoverStack />
@@ -203,8 +207,8 @@
     font-weight: 600;
     min-width: 16rem;
   }
-  .title:hover,
-  .title:focus {
+  .title:not([readonly]):hover,
+  .title:not([readonly]):focus {
     border-color: var(--line);
   }
   .spacer {
@@ -296,8 +300,26 @@
   :global(body.resizing) :global(canvas) {
     pointer-events: none;
   }
-  .panes {
+  .panes,
+  .mode {
     display: flex;
+  }
+  .mode button {
+    border-radius: 0;
+    margin-left: -1px;
+    color: var(--muted);
+  }
+  .mode button:first-child {
+    border-radius: 4px 0 0 4px;
+  }
+  .mode button:last-child {
+    border-radius: 0 4px 4px 0;
+  }
+  .mode button.on {
+    color: #000;
+    background: var(--accent);
+    border-color: var(--accent);
+    font-weight: 600;
   }
   .panes button {
     border-radius: 0;

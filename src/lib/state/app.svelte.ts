@@ -46,6 +46,15 @@ class AppState {
   chapterById = $derived(new Map(this.flatChapters.map((f) => [f.chapter.id, f.chapter])));
   inPlayEntities = $derived(this.adv.entities.filter((e) => inPlay(e, this.adv)));
 
+  /** Edit mode shows every editing control; play mode hides them all. Remembered with the layout. */
+  get editing() {
+    return layout.editing;
+  }
+  set editing(v: boolean) {
+    layout.editing = v;
+    if (!v && this.tab === 'xml') this.tab = 'play';
+  }
+
   /** entity that Shift+drawn boxes are added to (the last one a box was added to or created for) */
   boxTargetId = $state<string | null>(null);
 

@@ -8,10 +8,12 @@ interface LayoutData {
   panelW: number;
   /** largest width (px) of a whole page when boxes are previewed: the box text size */
   boxPageW: number;
+  /** edit mode (every editing control shown) or play mode (all of them hidden) */
+  editing: boolean;
 }
 
 const KEY = 'paradash.layout';
-const DEFAULT: LayoutData = { show: { chapters: true, source: true, panel: true }, chaptersW: 240, panelW: 440, boxPageW: 1000 };
+const DEFAULT: LayoutData = { show: { chapters: true, source: true, panel: true }, chaptersW: 240, panelW: 440, boxPageW: 1000, editing: true };
 
 function load(): LayoutData {
   try {
@@ -42,6 +44,13 @@ class Layout {
   }
   set panelW(w: number) {
     this.#d.panelW = Math.max(MIN_W, Math.round(w));
+  }
+
+  get editing() {
+    return this.#d.editing;
+  }
+  set editing(v: boolean) {
+    this.#d.editing = v;
   }
 
   get boxPageW() {

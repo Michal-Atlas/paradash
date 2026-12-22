@@ -3,6 +3,7 @@
   import { ENTITY_TYPES } from '../lib/model/types';
   import { inPlay } from '../lib/model/conditions';
   import EntityEditor from './EntityEditor.svelte';
+  import EntityCard from './EntityCard.svelte';
   import EntityBadge from './EntityBadge.svelte';
 
   let q = $state('');
@@ -33,16 +34,25 @@
   <div class="back">
     <button onclick={() => (app.selectedEntityId = null)}>← All entities</button>
   </div>
-  {#key selected.id}<EntityEditor entity={selected} />{/key}
+  {#if app.editing}
+    {#key selected.id}<EntityEditor entity={selected} />{/key}
+  {:else}
+    <EntityCard entity={selected} />
+  {/if}
 {:else}
   <div class="filters">
-    <input type="search" placeholder="Search or name a new entity…" bind:value={q} onkeydown={(e) => e.key === 'Enter' && !list.length && create()} />
+    <input
+      type="search"
+      placeholder={app.editing ? 'Search or name a new entity…' : 'Search…'}
+      bind:value={q}
+      onkeydown={(e) => app.editing && e.key === 'Enter' && !list.length && create()}
+    />
     <select bind:value={type}>
       <option value="">all types</option>
       {#each ENTITY_TYPES as t (t)}<option value={t}>{t}</option>{/each}
     </select>
     <label><input type="checkbox" bind:checked={onlyInPlay} /> in play</label>
-    <button onclick={create} title="Create entity">＋</button>
+    {#if app.editing}<button onclick={create} title="Create entity">＋</button>{/if}
   </div>
   <ul>
     {#each list as e (e.id)}
@@ -56,7 +66,10 @@
         </button>
       </li>
     {:else}
-      <li class="hint">No entities. Draw a box on the PDF to create one, or type a name above and press ＋.</li>
+      <li class="hint">
+        {#if app.editing}No entities. Draw a box on the PDF to create one, or type a name above and press ＋.
+        {:else}No entities{q || type || onlyInPlay ? ' match' : ''}.{/if}
+      </li>
     {/each}
   </ul>
 {/if}

@@ -39,7 +39,7 @@
   }
 
   function onpointerdown(ev: PointerEvent) {
-    if (ev.button !== 0) return;
+    if (ev.button !== 0 || !app.editing) return;
     const el = (ev.target as HTMLElement).closest<HTMLElement>('.page');
     if (!el || (ev.target as HTMLElement).closest('.ovtag, .covtag')) return;
     ev.preventDefault();
@@ -199,14 +199,17 @@
     <span>/ {doc.numPages}</span>
   </label>
   <span class="sep"></span>
-  <span class="muted">
-    drag to draw a box{#if target}{' · '}<b>Shift</b>+drag adds a box to <b>{target.name}</b>{/if}
-  </span>
+  {#if app.editing}
+    <span class="muted">
+      drag to draw a box{#if target}{' · '}<b>Shift</b>+drag adds a box to <b>{target.name}</b>{/if}
+    </span>
+  {/if}
   {#if added}<span class="added">✓ {added}</span>{/if}
 </div>
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class="scroller"
+  class:drawing={app.editing}
   bind:this={scroller}
   bind:clientWidth={measuredW}
   {onscroll}
@@ -253,8 +256,10 @@
     color: var(--warn);
   }
   .scroller :global(.page) {
-    cursor: crosshair;
     user-select: none;
+  }
+  .scroller.drawing :global(.page) {
+    cursor: crosshair;
   }
   .pageno {
     display: flex;
