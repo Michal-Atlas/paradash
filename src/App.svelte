@@ -13,6 +13,7 @@
   import XmlPanel from './components/XmlPanel.svelte';
   import { layout, MIN_W, type Pane } from './lib/state/layout.svelte';
   import HoverStack from './components/HoverStack.svelte';
+  import BoxViewer from './components/BoxViewer.svelte';
   import SelectionPopover from './components/SelectionPopover.svelte';
 
   let pending = $state<PendingSelection | null>(null);
@@ -182,6 +183,7 @@
   <SelectionPopover sel={pending} onclose={() => (pending = null)} />
 {/if}
 <HoverStack />
+<BoxViewer />
 
 <style>
   .top {

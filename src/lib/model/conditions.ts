@@ -59,3 +59,46 @@ export function variantStatus(v: Variant, adv: Adventure): 'active' | 'other-cha
   const scope = chapterScope(adv.chapters, adv.session.current);
   return v.chapters.length === 0 || v.chapters.some((c) => scope.has(c)) ? 'active' : 'other-chapter';
 }
+
+export type DropPlace = 'before' | 'after' | 'inside';
+
+/** Moves chapter `id` before/after `target`, or makes it `target`'s last subchapter.
+ *  Refuses (returns false) to move a chapter into itself or one of its own subchapters. */
+export function moveChapterTo(chapters: Chapter[], id: string, target: string, where: DropPlace): boolean {
+  if (id === target) return false;
+  const moving = findChapter(chapters, id);
+  if (!moving || findChapter(moving.children, target)) return false;
+  const locate = (list: Chapter[], cid: string): { list: Chapter[]; i: number } | undefined => {
+    const i = list.findIndex((c) => c.id === cid);
+    if (i >= 0) return { list, i };
+    for (const c of list) {
+      const r = locate(c.children, cid);
+      if (r) return r;
+    }
+  };
+  const from = locate(chapters, id)!;
+  const [node] = from.list.splice(from.i, 1);
+  if (where === 'inside') {
+    findChapter(chapters, target)!.children.push(node);
+    return true;
+  }
+  const to = locate(chapters, target)!;
+  to.list.splice(where === 'before' ? to.i : to.i + 1, 0, node);
+  return true;
+}
+
+/** Makes a chapter a sibling following its parent (one level up). */
+export function outdentChapter(chapters: Chapter[], id: string): boolean {
+  const f = flattenChapters(chapters).find((x) => x.chapter.id === id);
+  const parent = f?.path.at(-1);
+  return parent ? moveChapterTo(chapters, id, parent, 'after') : false;
+}
+
+/** Makes a chapter the last subchapter of the chapter just above it at the same level. */
+export function indentChapter(chapters: Chapter[], id: string): boolean {
+  const f = flattenChapters(chapters).find((x) => x.chapter.id === id);
+  if (!f) return false;
+  const siblings = f.path.length ? findChapter(chapters, f.path.at(-1)!)!.children : chapters;
+  const i = siblings.findIndex((c) => c.id === id);
+  return i > 0 ? moveChapterTo(chapters, id, siblings[i - 1].id, 'inside') : false;
+}

@@ -9,11 +9,20 @@
     maxH = 220,
     pageW,
     showPage = true,
-  }: { anchor: Anchor; maxW?: number; maxH?: number; pageW?: number; showPage?: boolean } = $props();
+    group,
+  }: {
+    anchor: Anchor;
+    maxW?: number;
+    maxH?: number;
+    pageW?: number;
+    showPage?: boolean;
+    /** boxes to step through when shown full screen (defaults to this one) */
+    group?: Anchor[];
+  } = $props();
   let canvas = $state<HTMLCanvasElement>();
 
   $effect(() => {
-    if (anchor.kind === 'pdf' && app.pdf && canvas) drawRegion(app.pdf, anchor.page, anchor.rects, canvas, maxW, maxH, pageW).catch(() => {});
+    if (anchor.kind === 'pdf' && app.pdf && canvas) drawRegion(app.pdf, anchor.page, anchor.rects, canvas, maxW, maxH, pageW, anchor.rotate ?? 0).catch(() => {});
   });
 
   const excerpt = $derived.by(() => {
@@ -28,6 +37,14 @@
 <div class="anchor" title="Show in source" onclick={() => app.goTo(anchor)}>
   {#if anchor.kind === 'pdf'}
     {#if app.pdf}<canvas bind:this={canvas}></canvas>{/if}
+    <button
+      class="full"
+      title="Show full screen"
+      onclick={(ev) => {
+        ev.stopPropagation();
+        app.openFullscreen(anchor, group);
+      }}>⛶</button
+    >
     {#if showPage}<span class="where">p. {anchor.page}</span>{/if}
   {:else}
     <blockquote>{excerpt}{anchor.end - anchor.start > 600 ? '…' : ''}</blockquote>
@@ -40,6 +57,22 @@
     position: relative;
     display: inline-block;
     max-width: 100%;
+  }
+  .full {
+    position: absolute;
+    left: 3px;
+    top: 3px;
+    padding: 0 0.35rem;
+    line-height: 1.4;
+    font-size: 0.9rem;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .anchor:hover .full,
+  .full:focus-visible {
+    opacity: 0.9;
   }
   canvas {
     display: block;

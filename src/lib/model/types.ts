@@ -13,7 +13,8 @@ export interface Rect {
 }
 
 export type Anchor =
-  | { kind: 'pdf'; page: number; rects: Rect[] }
+  /** `rotate`: degrees (clockwise) to turn the box's content when it is previewed */
+  | { kind: 'pdf'; page: number; rects: Rect[]; rotate?: number }
   | { kind: 'text'; start: number; end: number };
 
 export interface Chapter {
