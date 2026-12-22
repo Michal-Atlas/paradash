@@ -33,7 +33,7 @@ A GM dashboard for running **Paranoia** (and other TTRPG) adventures, in the bro
 </adventure>
 ```
 
-The exported XML does not include the PDF itself; it is matched by its SHA-256 hash. If you open an adventure in a browser that doesn't have the PDF yet, you are asked to attach it.
+The full format, with the rules for keeping it compatible, is documented in [docs/xml-format.md](docs/xml-format.md). The exported XML does not include the PDF itself; it is matched by its SHA-256 hash. If you open an adventure in a browser that doesn't have the PDF yet, you are asked to attach it.
 
 ## Development
 
