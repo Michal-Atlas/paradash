@@ -104,7 +104,7 @@
           <!-- svelte-ignore a11y_no_static_element_interactions -->
           <span class="handle" title="Drag to reorder" onpointerdown={() => (armed = e.id)} onpointerup={() => (armed = null)}>⠿</span>
         {/if}
-        <button onclick={() => (app.selectedEntityId = e.id)} onmouseenter={(ev) => app.showHover(e.id, ev.currentTarget)} onmouseleave={() => app.hideHover()}>
+        <button onclick={() => (app.closeHovers(), (app.selectedEntityId = e.id))} onmouseenter={(ev) => app.showHover(e.id, ev.currentTarget)} onmouseleave={() => app.hideHover()}>
           <EntityBadge entity={e} />
           <span class="nm">{e.name}</span>
           {#if e.pinned}<span>📌</span>{/if}
