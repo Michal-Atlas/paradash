@@ -11,5 +11,6 @@ A GM dashboard for running TTRPG adventures from a PDF. Svelte 5 + Vite + TypeSc
 ## Things to keep in mind
 
 - **XML format compatibility.** The adventure format is documented in `docs/xml-format.md`. Any change to what is read or written must update that document and keep the rules there (old files keep loading; bump `version` only for incompatible changes). `tests/xml-format.test.ts` checks the documented examples.
+- The Nix build (which runs the tests in CI) only sees the paths listed in the `fileset` in `flake.nix`: add any new top-level directory that the build or tests use there.
 - If `package-lock.json` changes, update `npmDepsHash` in `flake.nix` (`nix shell nixpkgs#prefetch-npm-deps -c prefetch-npm-deps package-lock.json`).
 - Edit mode vs play mode: editing controls must only appear in edit mode (`app.editing`).

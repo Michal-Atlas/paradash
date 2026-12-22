@@ -31,6 +31,7 @@
               ./src
               ./public
               ./tests
+              ./docs # tests read docs/xml-format.md
             ];
           };
           nodejs = pkgs.nodejs_22;
