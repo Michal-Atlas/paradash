@@ -5,8 +5,6 @@
 
   let { sel, onclose }: { sel: PendingSelection; onclose: () => void } = $props();
 
-  const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
-
   let mode = $state<'menu' | 'new' | 'add' | 'chapter'>('menu');
   let name = $state('');
   let type = $state<EntityType>('character');
@@ -15,14 +13,12 @@
   let chapterTitle = $state('');
   let chapterParent = $state('');
 
-  const short = $derived(clean(sel.text).length > 0 && clean(sel.text).length <= 48);
-
   $effect(() => {
-    // reset on each new selection
-    const t = sel.text;
+    // reset for each new box
+    void sel.anchor;
     mode = 'menu';
     rot = 0;
-    name = clean(t).length <= 48 ? clean(t) : '';
+    name = '';
   });
 
   const sortedEntities = $derived([...app.adv.entities].sort((a, b) => a.name.localeCompare(b.name)));
@@ -31,7 +27,7 @@
   const turn = (d: number) => (rot = ((((rot + d + 180) % 360) + 360) % 360) - 180);
   const anchor = () => {
     const a = $state.snapshot(sel.anchor);
-    return a.kind === 'pdf' && rot ? { ...a, rotate: rot } : a;
+    return rot ? { ...a, rotate: rot } : a;
   };
 
   function create() {
@@ -48,7 +44,7 @@
   }
 
   function chapter() {
-    const page = sel.anchor.kind === 'pdf' ? sel.anchor.page : undefined;
+    const page = sel.anchor.page;
     let ch = chapterTarget ? app.chapterById.get(chapterTarget) : undefined;
     if (!ch) {
       if (!chapterTitle.trim()) return;
@@ -67,11 +63,10 @@
   function startChapter() {
     mode = 'chapter';
     chapterTarget = app.adv.session.current && !app.chapterById.get(app.adv.session.current)?.anchors.length ? app.adv.session.current : '';
-    chapterTitle = short ? clean(sel.text) : '';
+    chapterTitle = '';
   }
 
   function done() {
-    window.getSelection()?.removeAllRanges();
     onclose();
   }
 
@@ -92,14 +87,12 @@
       <button onclick={startChapter}>§ Chapter location…</button>
       <button class="ghost" onclick={onclose}>✕</button>
     </div>
-    {#if sel.anchor.kind === 'pdf'}
-      <div class="row rot">
-        <span>Text in the box is turned?</span>
-        <button class="icon" title="Turn the preview left 90°" onclick={() => turn(-90)}>⟲</button>
-        <button class="icon" title="Turn the preview right 90°" onclick={() => turn(90)}>⟳</button>
-        <span class:on={rot}>{rot ? `preview turned ${rot}°` : 'not turned'}</span>
-      </div>
-    {/if}
+    <div class="row rot">
+      <span>Text in the box is turned?</span>
+      <button class="icon" title="Turn the preview left 90°" onclick={() => turn(-90)}>⟲</button>
+      <button class="icon" title="Turn the preview right 90°" onclick={() => turn(90)}>⟳</button>
+      <span class:on={rot}>{rot ? `preview turned ${rot}°` : 'not turned'}</span>
+    </div>
   {:else if mode === 'new'}
     <form onsubmit={(e) => (e.preventDefault(), create())}>
       <!-- svelte-ignore a11y_autofocus -->
@@ -116,7 +109,7 @@
         <option value="" disabled>Choose entity…</option>
         {#each sortedEntities as e (e.id)}<option value={e.id}>{e.name}</option>{/each}
       </select>
-      <button type="submit" disabled={!target}>Add {sel.anchor.kind === 'pdf' ? 'box' : 'passage'}</button>
+      <button type="submit" disabled={!target}>Add box</button>
       <button type="button" class="ghost" onclick={() => (mode = 'menu')}>←</button>
     </form>
   {:else if mode === 'chapter'}

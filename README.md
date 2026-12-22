@@ -2,7 +2,7 @@
 
 A GM dashboard for running **Paranoia** (and other TTRPG) adventures, in the browser.
 
-- Load an adventure as a **PDF** (scans work as they are, no OCR) or as **pasted text**.
+- Load the adventure's **PDF** (scans work as they are, no OCR). The built-in sample adventure comes with its own small PDF.
 - **Entities** are characters, quotes, items, places, events and other things. You create them by hand. An entity holds no text of its own: it is a name, a type, a Paranoia clearance, the chapters it's in play during, and one or more **boxes** on the PDF.
 - **Boxes.** Drag on a PDF page to draw a box, then choose **New entity**, **Add to entity…** or **Chapter location…**. Hold **Shift** while dragging to add the box straight to the entity you last added a box to (or the one marked with *Shift+drag adds here* in its editor). Information spread around a page, or across pages, goes into several boxes. The entity's preview shows them one after another, in an order you can change in the editor.
 - **Turned boxes.** If the text inside a box is sideways or tilted, turn it when you draw the box (⟲/⟳ in the popup), or later in the entity editor: ⟲/⟳ turn by 90°, and the degree field takes any angle to straighten slightly tilted scans. Previews show the box turned; the box on the page stays as drawn.
@@ -15,21 +15,21 @@ A GM dashboard for running **Paranoia** (and other TTRPG) adventures, in the bro
 ## Adventure format
 
 ```xml
-<adventure version="1" title="…">
-  <source kind="pdf" name="adventure.pdf" sha256="…"/>   <!-- or kind="text">…text…</source> -->
+<adventure version="2" title="…">
+  <source name="adventure.pdf" sha256="…"/>
   <chapters>
     <chapter id="act2" title="Act 2" page="12">
+      <anchor page="12" rects="0.07,0.3,0.4,0.03"/>
       <chapter id="act2a" title="Sub-chapter"/>
     </chapter>
   </chapters>
   <entities>
-    <entity id="randalf" type="character" name="Randalf-R-ALF-1" clearance="R" chapters="act2 act6" pinned="true">
-      <anchor page="12" rects="x,y,w,h"/>   <!-- a box, as page fractions; boxes are shown in this order -->
-      <anchor page="13" rects="x,y,w,h" rotate="90"/>   <!-- preview turned 90° clockwise -->
-      <!-- chapters can have <anchor> children too; with pasted text, anchors are start/end char offsets -->
+    <entity id="randalf" type="character" name="Randalf-R-ALF-1" clearance="R" chapters="act2" pinned="true">
+      <anchor page="12" rects="0.07,0.4,0.4,0.1"/>
+      <anchor page="13" rects="0.9,0.3,0.05,0.4" rotate="-90"/>
     </entity>
   </entities>
-  <session current="act6"/>
+  <session current="act2"/>
 </adventure>
 ```
 

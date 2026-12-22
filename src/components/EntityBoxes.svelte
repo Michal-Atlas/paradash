@@ -31,7 +31,7 @@
     const widest = Math.max(
       0.05,
       ...anchors.map((a) => {
-        if (a.kind !== 'pdf' || !a.rects.length) return 0;
+        if (!a.rects.length) return 0;
         const u = unionRect(a.rects);
         return Math.min(1, rotatedSize(u.w + 2 * BOX_PAD, (u.h + 2 * BOX_PAD) * ASPECT, a.rotate ?? 0)[0]);
       }),
@@ -48,11 +48,10 @@
 
   /** turn a box by `d` degrees (kept within -180..180) */
   function turn(a: Anchor, d: number) {
-    if (a.kind !== 'pdf') return;
     setRotation(a, (a.rotate ?? 0) + d);
   }
   function setRotation(a: Anchor, deg: number) {
-    if (a.kind !== 'pdf' || !Number.isFinite(deg)) return;
+    if (!Number.isFinite(deg)) return;
     let r = Math.round(deg * 10) / 10;
     r = ((((r + 180) % 360) + 360) % 360) - 180;
     if (r) a.rotate = r;
@@ -66,11 +65,10 @@
       <div class="box" class:bar={edit && !overlay}>
         {#if edit}
           <div class="tools" class:overlay>
-            <span class="where">{i + 1}{#if a.kind === 'pdf'} · p. {a.page}{/if}</span>
+            <span class="where">{i + 1} · p. {a.page}</span>
             <button class="icon" title="Move up" disabled={i === 0} onclick={() => move(i, -1)}>↑</button>
             <button class="icon" title="Move down" disabled={i === anchors.length - 1} onclick={() => move(i, 1)}>↓</button>
-            {#if a.kind === 'pdf'}
-              <span class="sep"></span>
+            <span class="sep"></span>
               <button class="icon" title="Turn left 90°" onclick={() => turn(a, -90)}>⟲</button>
               <button class="icon" title="Turn right 90°" onclick={() => turn(a, 90)}>⟳</button>
               <span class="degw"><input
@@ -81,8 +79,7 @@
                 value={a.rotate ?? 0}
                 onchange={(ev) => setRotation(a, ev.currentTarget.valueAsNumber)}
               />°</span>
-              <span class="sep"></span>
-            {/if}
+            <span class="sep"></span>
             <button class="icon danger" title="Remove this box" onclick={() => anchors.splice(i, 1)}>✕</button>
           </div>
         {/if}

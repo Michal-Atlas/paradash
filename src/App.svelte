@@ -5,7 +5,6 @@
   import type { PendingSelection } from './lib/selection';
   import { slugify } from './lib/pdf/pdf';
   import ChapterTree from './components/ChapterTree.svelte';
-  import TextSource from './components/TextSource.svelte';
   import PdfViewer from './lib/pdf/PdfViewer.svelte';
   import PlayDashboard from './components/PlayDashboard.svelte';
   import EntitiesPanel from './components/EntitiesPanel.svelte';
@@ -31,7 +30,7 @@
       for (const f of Array.from(files)) {
         if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') await app.attachPdf(f);
         else if (/\.xml$/i.test(f.name)) await app.loadXml(await f.text());
-        else app.setText(await f.text(), f.name);
+        else throw new Error(`${f.name}: open a PDF or a .paradash.xml file`);
       }
       app.error = app.error?.startsWith('Note:') ? app.error : null;
     } catch (e) {
@@ -61,7 +60,7 @@
 
   const PANES: [Pane, string, string][] = [
     ['chapters', 'Chapters', '☰'],
-    ['source', 'PDF / text', '▤'],
+    ['source', 'PDF', '▤'],
     ['panel', 'Entities & play', '▦'],
   ];
   /** the pane that takes the remaining width */
@@ -111,9 +110,8 @@
       <button class:on={layout.show[p]} onclick={() => layout.toggle(p)} title="{layout.show[p] ? 'Hide' : 'Show'} {label}">{icon} {label}</button>
     {/each}
   </span>
-  <input bind:this={fileInput} type="file" accept=".xml,.pdf,.txt,.md,application/pdf,text/plain" multiple hidden onchange={(e) => openFiles(e.currentTarget.files)} />
-  <button onclick={() => fileInput?.click()} disabled={busy} title="Open adventure XML, PDF, or text file (or drop it on the page)">{busy ? '…' : 'Open'}</button>
-  <button onclick={() => app.setText('')} title="Paste adventure text">Paste text</button>
+  <input bind:this={fileInput} type="file" accept=".xml,.pdf,application/pdf" multiple hidden onchange={(e) => openFiles(e.currentTarget.files)} />
+  <button onclick={() => fileInput?.click()} disabled={busy} title="Open a PDF or an adventure XML file (or drop it on the page)">{busy ? '…' : 'Open'}</button>
   <button onclick={exportXml} title="Download adventure XML">Export</button>
   <details class="menu" bind:open={menuOpen}>
     <summary>⋯</summary>
@@ -151,7 +149,9 @@
     {#if app.pdf}
       <PdfViewer onselect={(s) => (pending = s)} />
     {:else if !app.pdfMissing}
-      <div class="textscroll"><TextSource onselect={(s) => (pending = s)} /></div>
+      <div class="empty">
+        <p>Open the adventure's PDF to start: drop it here or use <button onclick={() => fileInput?.click()}>Open</button></p>
+      </div>
     {/if}
   </section>
   {#if layout.show.panel}
@@ -315,9 +315,12 @@
     color: var(--fg);
     background: var(--hover);
   }
-  .textscroll {
-    overflow: auto;
+  .empty {
     flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
   }
   .right {
     display: flex;

@@ -12,8 +12,6 @@
   --danger: #ff6b6b;
   --danger-bg: rgb(255 80 80 / 0.15);
   --note-bg: rgb(120 170 255 / 0.12);
-  --anchor-bg: rgb(255 74 61 / 0.12);
-  --anchor-sel-bg: rgb(255 197 61 / 0.25);
   --anchor-bg-pdf: rgb(255 200 190 / 0.55);
   --anchor-sel-bg-pdf: rgb(255 225 120 / 0.8);
   --anchor-hov-bg-pdf: rgb(255 74 61 / 0.25);
@@ -111,21 +109,6 @@ select:focus {
 .t-event { --type-color: #ffc53d; }
 .t-other { --type-color: #9aa3b5; }
 
-.elink {
-  color: var(--type-color);
-  text-decoration: underline dotted;
-  text-underline-offset: 3px;
-  cursor: pointer;
-  border-radius: 2px;
-}
-.elink:hover,
-.elink:focus {
-  background: color-mix(in srgb, var(--type-color) 18%, transparent);
-  outline: none;
-}
-.elink.pinned {
-  text-decoration-style: solid;
-}
 
 /* Paranoia security clearances */
 .c-IR { background: #222; color: #ddd !important; border: 1px solid #666; }

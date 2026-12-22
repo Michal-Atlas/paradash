@@ -12,12 +12,6 @@
     else list.push(id);
   };
 
-  /** text saved by earlier versions of Paradash (entities now only hold boxes) */
-  const legacy = $derived(!!(e.description || e.notes));
-  function dropLegacy() {
-    e.description = '';
-    e.notes = '';
-  }
 </script>
 
 <div class="editor">
@@ -59,29 +53,6 @@
     </legend>
     <EntityBoxes anchors={e.anchors} edit />
   </fieldset>
-
-  {#if app.adv.source.kind === 'text'}
-    <label>
-      Aliases <span class="hint">(separate with |; linked in pasted text)</span>
-      <input
-        value={e.aliases.join(' | ')}
-        onchange={(ev) =>
-          (e.aliases = ev.currentTarget.value
-            .split('|')
-            .map((s) => s.trim())
-            .filter(Boolean))}
-      />
-    </label>
-  {/if}
-
-  {#if legacy}
-    <details class="legacy">
-      <summary class="hint">Text from an earlier version (not shown anywhere)</summary>
-      {#if e.description}<p>{e.description}</p>{/if}
-      {#if e.notes}<p>{e.notes}</p>{/if}
-      <button class="danger" onclick={dropLegacy}>Delete this text</button>
-    </details>
-  {/if}
 
   <div class="row end">
     <span class="hint">id: {e.id}</span>
@@ -139,11 +110,6 @@
   .small {
     font-size: 0.75rem;
     padding: 0 0.4rem;
-  }
-  .legacy p {
-    white-space: pre-wrap;
-    font-size: 0.85rem;
-    color: var(--muted);
   }
   .hint {
     color: var(--muted);

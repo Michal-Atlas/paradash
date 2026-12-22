@@ -62,7 +62,7 @@
     drag = null;
     const r = draftRect(d);
     if (r.w < 0.01 || r.h < 0.005) return;
-    const anchor = { kind: 'pdf' as const, page: d.page, rects: [r] };
+    const anchor = { page: d.page, rects: [r] };
     ev.stopPropagation();
     // Shift: add straight to the entity boxes were last added to
     if (ev.shiftKey && target) {
@@ -74,7 +74,6 @@
     }
     const b = d.el.getBoundingClientRect();
     onselect({
-      text: '',
       anchor,
       x: b.left + (r.x + r.w / 2) * b.width,
       y: Math.min(b.top + (r.y + r.h) * b.height, window.innerHeight - 160),
@@ -119,7 +118,7 @@
   // ------------------------------------------------------------ jumping
   $effect(() => {
     const j = app.jump;
-    if (!j || j.anchor.kind !== 'pdf' || !scroller) return;
+    if (!j || !scroller) return;
     const { page, rects } = j.anchor;
     const el = scroller.querySelector<HTMLElement>(`.page[data-page="${page}"]`);
     if (!el) return;

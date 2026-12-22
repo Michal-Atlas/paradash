@@ -46,7 +46,7 @@ describe('rotated boxes', () => {
       <entity id="x" type="item" name="X"><anchor page="2" rects="0.1,0.1,0.2,0.4" rotate="90"/><anchor page="3" rects="0,0,1,1"/></entity>
     </entities></adventure>`;
     const adv = parseAdventure(xml);
-    expect(adv.entities[0].anchors.map((a) => (a.kind === 'pdf' ? a.rotate : null))).toEqual([90, undefined]);
+    expect(adv.entities[0].anchors.map((a) => a.rotate)).toEqual([90, undefined]);
     const out = serializeAdventure(adv);
     expect(out).toContain('rotate="90"');
     expect(out.match(/rotate=/g)).toHaveLength(1);

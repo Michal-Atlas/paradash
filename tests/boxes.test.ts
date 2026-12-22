@@ -18,7 +18,7 @@ describe('entity boxes', () => {
   it('keeps several boxes in their saved order', () => {
     const adv = parseAdventure(XML);
     const e = adv.entities[0];
-    expect(e.anchors.map((a) => (a.kind === 'pdf' ? a.page : 0))).toEqual([4, 2, 4]);
+    expect(e.anchors.map((a) => a.page)).toEqual([4, 2, 4]);
     const again = parseAdventure(serializeAdventure(adv));
     expect(again.entities[0].anchors).toEqual(e.anchors);
   });

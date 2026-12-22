@@ -58,7 +58,7 @@
   const chapterOverlays = $derived(
     app.flatChapters.flatMap(({ chapter: c }) =>
       c.anchors
-        .filter((a): a is { kind: 'pdf'; page: number; rects: Rect[] } => a.kind === 'pdf' && a.page === pageNo && a.rects.length > 0)
+        .filter((a) => a.page === pageNo && a.rects.length > 0)
         .map((a) => ({ c, rects: a.rects, box: unionRect(a.rects) })),
     ),
   );
@@ -66,7 +66,7 @@
   const overlays = $derived(
     app.adv.entities.flatMap((e) =>
       e.anchors
-        .filter((a): a is { kind: 'pdf'; page: number; rects: Rect[] } => a.kind === 'pdf' && a.page === pageNo && a.rects.length > 0)
+        .filter((a) => a.page === pageNo && a.rects.length > 0)
         .map((a) => ({ e, rects: a.rects, box: unionRect(a.rects), n: e.anchors.indexOf(a) + 1, of: e.anchors.length })),
     ),
   );

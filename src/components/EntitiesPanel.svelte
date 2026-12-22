@@ -15,7 +15,7 @@
       .filter((e) => !onlyInPlay || inPlay(e, app.adv))
       .filter((e) => {
         const s = q.trim().toLowerCase();
-        return !s || [e.name, ...e.aliases].some((t) => t.toLowerCase().includes(s));
+        return !s || e.name.toLowerCase().includes(s);
       })
       .sort((a, b) => a.name.localeCompare(b.name)),
   );

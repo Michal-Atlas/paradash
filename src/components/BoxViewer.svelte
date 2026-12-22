@@ -12,7 +12,7 @@
 
   $effect(() => {
     const doc = app.pdf;
-    if (!a || a.kind !== 'pdf' || !doc || !canvas || !vw || !vh) return;
+    if (!a || !doc || !canvas || !vw || !vh) return;
     const anchor = a;
     const c = canvas;
     const W = vw, H = vh;
@@ -59,7 +59,7 @@
 
 <svelte:window {onkeydown} />
 
-{#if fs && a && a.kind === 'pdf'}
+{#if fs && a}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="viewer" role="dialog" tabindex="-1" aria-modal="true" aria-label="Box, full screen" onclick={(e) => e.target === e.currentTarget && close()}>

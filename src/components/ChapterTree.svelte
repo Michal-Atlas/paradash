@@ -78,9 +78,9 @@
     <button class="icon" class:on={editing} title="Edit chapters" onclick={() => (editing = !editing)}>✎</button>
   </header>
   {#if !app.adv.chapters.length}
-    <p class="hint">No chapters yet. Add one below, draw a box around a heading in the PDF (or select pasted text) and pick “Chapter location…”, or import the PDF outline.</p>
+    <p class="hint">No chapters yet. Add one below, draw a box around a heading in the PDF and pick “Chapter location…”, or import the PDF outline.</p>
   {:else}
-    <p class="hint small">Double-click a chapter to jump to it. Drag a chapter onto another to make it a subchapter, or onto its top or bottom edge to move it there. Draw a box (or select pasted text) and pick “Chapter location…” to tie a chapter to the document.</p>
+    <p class="hint small">Double-click a chapter to jump to it. Drag a chapter onto another to make it a subchapter, or onto its top or bottom edge to move it there. Draw a box and pick “Chapter location…” to tie a chapter to the document.</p>
   {/if}
   <ul>
     {#each app.flatChapters as f (f.chapter.id)}

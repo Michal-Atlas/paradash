@@ -1,24 +1,15 @@
-import {
-  CLEARANCES,
-  ENTITY_TYPES,
-  emptyAdventure,
-  type Adventure,
-  type Anchor,
-  type Chapter,
-  type Clearance,
-  type Entity,
-  type EntityType,
-  type Rect,
-} from './types';
+/**
+ * Reading and writing the adventure XML. The format is documented in docs/xml-format.md:
+ * keep that document, and tests/xml-format.test.ts, in step with any change here.
+ */
+import { CLEARANCES, ENTITY_TYPES, emptyAdventure, type Adventure, type Anchor, type Chapter, type Clearance, type Entity, type EntityType, type Rect } from './types';
+
+/** Format version this code writes. Files with a higher version are refused; lower ones are read. */
+export const FORMAT_VERSION = 2;
 
 export class AdventureParseError extends Error {}
 
 const split = (s: string | null) => (s ?? '').split(/\s+/).filter(Boolean);
-const splitList = (s: string | null) =>
-  (s ?? '')
-    .split('|')
-    .map((x) => x.trim())
-    .filter(Boolean);
 
 function kids(el: Element, tag: string): Element[] {
   return Array.from(el.children).filter((c) => c.tagName === tag);
@@ -35,17 +26,14 @@ function parseRects(s: string | null): Rect[] {
     .map(([x, y, w, h]) => ({ x, y, w, h }));
 }
 
+/** Boxes of an element. Anchors without a page (text ranges of version 1 pasted-text adventures) are skipped. */
 function parseAnchors(el: Element): Anchor[] {
-  return kids(el, 'anchor').map((a) =>
-    a.hasAttribute('page')
-      ? {
-          kind: 'pdf',
-          page: Number(a.getAttribute('page')),
-          rects: parseRects(a.getAttribute('rects')),
-          ...(Number(a.getAttribute('rotate')) ? { rotate: Number(a.getAttribute('rotate')) } : {}),
-        }
-      : { kind: 'text', start: Number(a.getAttribute('start')), end: Number(a.getAttribute('end')) },
-  );
+  return kids(el, 'anchor').flatMap((a) => {
+    const page = Number(a.getAttribute('page'));
+    if (!a.hasAttribute('page') || !Number.isInteger(page) || page < 1) return [];
+    const rotate = Number(a.getAttribute('rotate'));
+    return [{ page, rects: parseRects(a.getAttribute('rects')), ...(rotate ? { rotate } : {}) }];
+  });
 }
 
 function parseChapter(el: Element): Chapter {
@@ -67,18 +55,14 @@ function parseEntity(el: Element): Entity {
   if (!id || !name) throw new AdventureParseError('<entity> needs id and name');
   const type = (el.getAttribute('type') ?? 'other') as EntityType;
   const clearance = el.getAttribute('clearance') as Clearance | null;
-  const anchors = parseAnchors(el);
   return {
     id,
     name,
     type: ENTITY_TYPES.includes(type) ? type : 'other',
-    aliases: splitList(el.getAttribute('aliases')),
     ...(clearance && CLEARANCES.includes(clearance) ? { clearance } : {}),
     chapters: split(el.getAttribute('chapters')),
     pinned: el.getAttribute('pinned') === 'true',
-    description: kid(el, 'description')?.textContent ?? '',
-    anchors,
-    notes: kid(el, 'notes')?.textContent ?? '',
+    anchors: parseAnchors(el),
   };
 }
 
@@ -88,22 +72,20 @@ export function parseAdventure(xml: string): Adventure {
   if (err) throw new AdventureParseError('Invalid XML: ' + (err.textContent ?? '').trim().slice(0, 300));
   const root = doc.documentElement;
   if (root.tagName !== 'adventure') throw new AdventureParseError('Root element must be <adventure>');
+  const version = Number(root.getAttribute('version') ?? '1');
+  if (!(version >= 1)) throw new AdventureParseError(`Unknown format version "${root.getAttribute('version')}"`);
+  if (version > FORMAT_VERSION)
+    throw new AdventureParseError(`This adventure was saved by a newer Paradash (format version ${version}); this one reads up to ${FORMAT_VERSION}.`);
 
   const adv = emptyAdventure();
   adv.title = root.getAttribute('title') ?? adv.title;
 
   const src = kid(root, 'source');
-  if (src) {
-    const kind = src.getAttribute('kind');
-    if (kind === 'pdf') {
-      adv.source = {
-        kind: 'pdf',
-        name: src.getAttribute('name') ?? undefined,
-        sha256: src.getAttribute('sha256') ?? undefined,
-      };
-    } else if (kind === 'text') {
-      adv.source = { kind: 'text', name: src.getAttribute('name') ?? undefined, text: src.textContent ?? '' };
-    }
+  // version 1 also had kind="text" (pasted text), which is no longer supported
+  if (src && (src.getAttribute('kind') ?? 'pdf') === 'pdf') {
+    const name = src.getAttribute('name');
+    const sha256 = src.getAttribute('sha256');
+    adv.source = { ...(name ? { name } : {}), ...(sha256 ? { sha256 } : {}) };
   }
 
   const chapters = kid(root, 'chapters');
@@ -111,12 +93,8 @@ export function parseAdventure(xml: string): Adventure {
   const entities = kid(root, 'entities');
   if (entities) adv.entities = kids(entities, 'entity').map(parseEntity);
 
-
-  const session = kid(root, 'session');
-  if (session) {
-    const cur = session.getAttribute('current');
-    if (cur) adv.session.current = cur;
-  }
+  const cur = kid(root, 'session')?.getAttribute('current');
+  if (cur) adv.session.current = cur;
   return adv;
 }
 
@@ -124,7 +102,6 @@ export function parseAdventure(xml: string): Adventure {
 
 const escAttr = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/\n/g, '&#10;');
-const escText = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 function attrs(o: Record<string, string | number | boolean | null | undefined>): string {
   return Object.entries(o)
@@ -136,9 +113,8 @@ function attrs(o: Record<string, string | number | boolean | null | undefined>):
 const fmt = (n: number) => String(Math.round(n * 10000) / 10000);
 
 function anchorXml(a: Anchor, ind: string): string {
-  return a.kind === 'pdf'
-    ? `${ind}<anchor${attrs({ page: a.page, rects: a.rects.map((r) => [r.x, r.y, r.w, r.h].map(fmt).join(',')).join(';'), rotate: a.rotate ? fmt(a.rotate) : undefined })}/>\n`
-    : `${ind}<anchor${attrs({ start: a.start, end: a.end })}/>\n`;
+  const rects = a.rects.map((r) => [r.x, r.y, r.w, r.h].map(fmt).join(',')).join(';');
+  return `${ind}<anchor${attrs({ page: a.page, rects, rotate: a.rotate ? fmt(a.rotate) : undefined })}/>\n`;
 }
 
 function chapterXml(c: Chapter, ind: string): string {
@@ -153,32 +129,23 @@ function chapterXml(c: Chapter, ind: string): string {
 }
 
 function entityXml(e: Entity): string {
-  const ind = '      ';
-  let out = `    <entity${attrs({
+  const a = attrs({
     id: e.id,
     type: e.type,
     name: e.name,
-    aliases: e.aliases.join(' | '),
     clearance: e.clearance,
     chapters: e.chapters.join(' '),
     pinned: e.pinned ? 'true' : undefined,
-  })}>\n`;
-  if (e.description) out += `${ind}<description>${escText(e.description)}</description>\n`;
-  for (const a of e.anchors) out += anchorXml(a, ind);
-  if (e.notes) out += `${ind}<notes>${escText(e.notes)}</notes>\n`;
-  return out + '    </entity>\n';
+  });
+  if (!e.anchors.length) return `    <entity${a}/>\n`;
+  return `    <entity${a}>\n` + e.anchors.map((x) => anchorXml(x, '      ')).join('') + '    </entity>\n';
 }
 
 export function serializeAdventure(adv: Adventure): string {
-  let out = `<?xml version="1.0" encoding="UTF-8"?>\n<adventure${attrs({ version: 1, title: adv.title })}>\n`;
-  const s = adv.source;
-  if (s.kind === 'pdf') out += `  <source${attrs({ kind: 'pdf', name: s.name, sha256: s.sha256 })}/>\n`;
-  if (s.kind === 'text') out += `  <source${attrs({ kind: 'text', name: s.name })}>${escText(s.text ?? '')}</source>\n`;
-
+  let out = `<?xml version="1.0" encoding="UTF-8"?>\n<adventure${attrs({ version: FORMAT_VERSION, title: adv.title })}>\n`;
+  if (adv.source.name || adv.source.sha256) out += `  <source${attrs({ name: adv.source.name, sha256: adv.source.sha256 })}/>\n`;
   out += '  <chapters>\n' + adv.chapters.map((c) => chapterXml(c, '    ')).join('') + '  </chapters>\n';
-
   out += '  <entities>\n' + adv.entities.map(entityXml).join('') + '  </entities>\n';
-
   out += `  <session${attrs({ current: adv.session.current })}/>\n</adventure>\n`;
   return out;
 }
