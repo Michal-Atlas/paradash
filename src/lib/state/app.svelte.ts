@@ -1,4 +1,4 @@
-import { flattenChapters, indentChapter, inPlay, moveChapterTo, outdentChapter, type DropPlace } from '../model/conditions';
+import { flattenChapters, indentChapter, inPlay, moveById, moveChapterTo, outdentChapter, type DropPlace } from '../model/conditions';
 import { emptyAdventure, newEntity, type Adventure, type Anchor, type Chapter, type Entity } from '../model/types';
 import { parseAdventure, serializeAdventure } from '../model/xml';
 import { openPdf, outlineToChapters, slugify, type PDFDocumentProxy } from '../pdf/pdf';
@@ -162,6 +162,15 @@ class AppState {
     this.adv.entities = this.adv.entities.filter((e) => e.id !== id);
     if (this.selectedEntityId === id) this.selectedEntityId = null;
     if (this.boxTargetId === id) this.boxTargetId = null;
+  }
+
+  /** Reorders entities; the order is saved and used by every list. */
+  moveEntity(id: string, target: string, where: 'before' | 'after') {
+    moveById(this.adv.entities, id, target, where);
+  }
+
+  sortEntitiesByName() {
+    this.adv.entities.sort((a, b) => a.name.localeCompare(b.name));
   }
 
   openEntity(id: string) {

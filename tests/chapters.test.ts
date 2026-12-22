@@ -60,3 +60,20 @@ describe('rotated boxes', () => {
     expect(h).toBeGreaterThan(100);
   });
 });
+
+describe('reordering entities', () => {
+  const list = () => ['a', 'b', 'c', 'd'].map((id) => ({ id }));
+  const ids = (l: { id: string }[]) => l.map((x) => x.id).join('');
+  it('moves an item before or after another, keeping the rest in order', async () => {
+    const { moveById } = await import('../src/lib/model/conditions');
+    let l = list();
+    expect(moveById(l, 'd', 'b', 'before')).toBe(true);
+    expect(ids(l)).toBe('adbc');
+    l = list();
+    moveById(l, 'a', 'c', 'after');
+    expect(ids(l)).toBe('bcad');
+    expect(moveById(l, 'a', 'a', 'after')).toBe(false);
+    expect(moveById(l, 'x', 'a', 'after')).toBe(false);
+    expect(ids(l)).toBe('bcad');
+  });
+});

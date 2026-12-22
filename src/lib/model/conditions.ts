@@ -83,3 +83,14 @@ export function indentChapter(chapters: Chapter[], id: string): boolean {
   const i = siblings.findIndex((c) => c.id === id);
   return i > 0 ? moveChapterTo(chapters, id, siblings[i - 1].id, 'inside') : false;
 }
+
+/** Moves the item with `id` just before or after the one with `target` (keeping everything else in order). */
+export function moveById<T extends { id: string }>(list: T[], id: string, target: string, where: 'before' | 'after'): boolean {
+  if (id === target) return false;
+  const from = list.findIndex((x) => x.id === id);
+  if (from < 0 || !list.some((x) => x.id === target)) return false;
+  const [item] = list.splice(from, 1);
+  const to = list.findIndex((x) => x.id === target);
+  list.splice(where === 'before' ? to : to + 1, 0, item);
+  return true;
+}
