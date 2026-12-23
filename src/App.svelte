@@ -197,7 +197,8 @@
   {/if}
   <section class="center" class:gone={!layout.show.source}>
     {#if app.pdf}
-      <PdfViewer onselect={(s) => (pending = s)} />
+      <!-- a fresh viewer for each PDF, so it returns to that PDF's remembered place -->
+      {#key app.pdf}<PdfViewer onselect={(s) => (pending = s)} />{/key}
     {:else if !app.pdfMissing}
       <div class="empty">
         <p>Open the adventure's PDF to start: drop it here or use <button onclick={() => fileInput?.click()}>Open</button></p>

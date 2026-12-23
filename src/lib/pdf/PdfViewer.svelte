@@ -178,8 +178,10 @@
   }
 
   // ------------------------------------------------------------ remembering the place across reloads
-  // Only the last PDF's place is kept, identified by its fingerprint.
+  // Each PDF's place is kept by its fingerprint, for the most recently used few, so switching
+  // between adventures with different PDFs returns to where each one was.
   const PLACE_KEY = 'paradash:pdf-place';
+  const KEEP_PLACES = 20;
   type Saved = { pdf: string; page: number; frac: number; zoom: number };
   const fingerprint = $derived(doc.fingerprints[0] ?? '');
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -192,19 +194,25 @@
       if (!place || restoredFor !== fingerprint) return;
       const s: Saved = { pdf: fingerprint, ...place, zoom };
       try {
-        localStorage.setItem(PLACE_KEY, JSON.stringify(s));
+        const rest = readPlaces().filter((p) => p.pdf !== fingerprint);
+        localStorage.setItem(PLACE_KEY, JSON.stringify([s, ...rest].slice(0, KEEP_PLACES)));
       } catch {
         // storage full or disabled: the place just isn't remembered
       }
     }, 300);
   }
-  function savedPlace(): Saved | null {
+  /** saved places, most recently used first (older versions stored a single object) */
+  function readPlaces(): Saved[] {
     try {
-      const s = JSON.parse(localStorage.getItem(PLACE_KEY) ?? 'null');
-      return s && s.pdf === fingerprint && typeof s.page === 'number' ? s : null;
+      const v = JSON.parse(localStorage.getItem(PLACE_KEY) ?? '[]');
+      const list: unknown[] = Array.isArray(v) ? v : [v];
+      return list.filter((s): s is Saved => !!s && typeof (s as Saved).pdf === 'string' && typeof (s as Saved).page === 'number');
     } catch {
-      return null;
+      return [];
     }
+  }
+  function savedPlace(): Saved | null {
+    return readPlaces().find((s) => s.pdf === fingerprint) ?? null;
   }
   $effect(() => {
     void zoom;
