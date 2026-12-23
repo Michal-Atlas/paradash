@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Toolbar } from 'bits-ui';
   import { app } from '../state/app.svelte';
+  import { layout } from '../state/layout.svelte';
   import type { PendingSelection } from '../selection';
   import type { Rect } from '../model/types';
   import PdfPage from './PdfPage.svelte';
@@ -111,7 +112,9 @@
   });
 
   const baseW = $derived(sizes.length ? Math.max(...sizes.map((s) => s.w)) : 612);
-  const scale = $derived(Math.max(0.3, ((containerW - 260) / baseW) * zoom));
+  /** room beside the pages for the entity and chapter tags (a phone shows no tags) */
+  const gutter = $derived(layout.narrow ? 16 : 260);
+  const scale = $derived(Math.max(0.3, ((containerW - gutter) / baseW) * zoom));
 
   $effect(() => {
     if (!scroller || !sizes.length) return;
@@ -294,6 +297,7 @@
 <div
   class="scroller"
   class:drawing={app.editing}
+  class:narrow={layout.narrow}
   bind:this={scroller}
   bind:clientWidth={measuredW}
   {onscroll}
@@ -357,5 +361,26 @@
     overflow: auto;
     padding: 16px 125px 40vh;
     background: var(--pdf-bg);
+  }
+  /* a phone: pages fill the width; no tags, the highlighted boxes are tapped instead
+     (an entity's box above the chapter box around it) */
+  .scroller.narrow {
+    padding: 8px 8px 40vh;
+  }
+  .scroller.narrow :global(:is(.ovtag, .covtag)) {
+    display: none;
+  }
+  .scroller.narrow :global(:is(.ov, .cov)) {
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  .scroller.narrow :global(.ov) {
+    z-index: 3;
+  }
+  .scroller.narrow :global(.pno) {
+    left: auto;
+    right: 4px;
+    margin: 0;
+    color: var(--clr-dark);
   }
 </style>

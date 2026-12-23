@@ -74,9 +74,10 @@ class AppState {
   chapterById = $derived(new Map(this.flatChapters.map((f) => [f.chapter.id, f.chapter])));
   inPlayEntities = $derived(this.adv.entities.filter((e) => inPlay(e, this.adv)));
 
-  /** Edit mode shows every editing control; play mode hides them all. Remembered with the layout. */
+  /** Edit mode shows every editing control; play mode hides them all. Remembered with the layout.
+   *  A phone-sized screen is always in play mode (the saved choice is kept for wider screens). */
   get editing() {
-    return layout.editing;
+    return layout.editing && !layout.narrow;
   }
   set editing(v: boolean) {
     layout.editing = v;
@@ -371,6 +372,7 @@ class AppState {
   openEntity(id: string) {
     this.selectedEntityId = id;
     this.tab = 'entities';
+    layout.mobilePane = 'panel';
     this.closeHovers();
   }
 
@@ -382,6 +384,7 @@ class AppState {
 
   goTo(anchor: Anchor) {
     layout.show.source = true;
+    layout.mobilePane = 'source';
     this.jump = { anchor, nonce: (this.jump?.nonce ?? 0) + 1 };
   }
 
