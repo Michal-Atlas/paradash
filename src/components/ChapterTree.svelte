@@ -85,7 +85,7 @@
       {:else}No chapters yet. Switch to edit mode to add some.{/if}
     </p>
   {:else if editing}
-    <p class="hint small">Drag a chapter by its ⠿ handle onto another to make it a subchapter, or onto a row's top or bottom edge to move it there. ⤴ jumps to the chapter in the PDF. ⌖ then draw a box on the PDF to mark where the chapter is; ⌀ removes it.</p>
+    <p class="hint small">Drag a chapter by its ⠿ handle onto another to make it a subchapter, or onto a row's top or bottom edge to move it there. Point at a chapter for its buttons: ⤴ jumps to it in the PDF, ⌖ then draw a box on the PDF to mark where the chapter is; ⌀ removes it.</p>
   {:else}
     <p class="hint small">Click a chapter to play it; double-click to jump to it in the PDF.</p>
   {/if}
@@ -115,25 +115,27 @@
             onpointerup={() => (armed = null)}>⠿</span
           >
           <input class="title" bind:value={c.title} title={c.title} onfocus={() => app.setCurrent(c.id)} />
-          <button
-            class="icon"
-            disabled={!c.anchors.length && !c.page}
-            title={c.anchors.length || c.page ? 'Show this chapter in the PDF' : 'No location or page to jump to'}
-            onclick={() => (app.setCurrent(c.id), app.goToChapter(c.id))}>⤴</button
-          >
-          <button
-            class="icon"
-            class:on={app.locateChapterId === c.id}
-            title={app.locateChapterId === c.id ? 'Drawing a location box for this chapter (click again or Esc to stop)' : 'Draw a box on the PDF for this chapter’s location'}
-            onclick={() => (app.locateChapterId = app.locateChapterId === c.id ? null : c.id)}>⌖{#if c.anchors.length > 1}<sub>{c.anchors.length}</sub>{/if}</button
-          >
-          <button
-            class="icon"
-            disabled={!c.anchors.length}
-            title={c.anchors.length ? `Remove the location box${c.anchors.length > 1 ? 'es' : ''}` : 'No location box'}
-            onclick={() => (c.anchors = [])}>⌀</button
-          >
-          <button class="icon danger" title="Delete chapter" onclick={() => confirm(`Delete chapter “${c.title}” and its subchapters?`) && app.removeChapter(c.id)}>✕</button>
+          <span class="acts" class:shown={app.locateChapterId === c.id}>
+            <button
+              class="icon"
+              disabled={!c.anchors.length && !c.page}
+              title={c.anchors.length || c.page ? 'Show this chapter in the PDF' : 'No location or page to jump to'}
+              onclick={() => (app.setCurrent(c.id), app.goToChapter(c.id))}>⤴</button
+            >
+            <button
+              class="icon"
+              class:on={app.locateChapterId === c.id}
+              title={app.locateChapterId === c.id ? 'Drawing a location box for this chapter (click again or Esc to stop)' : 'Draw a box on the PDF for this chapter’s location'}
+              onclick={() => (app.locateChapterId = app.locateChapterId === c.id ? null : c.id)}>⌖{#if c.anchors.length > 1}<sub>{c.anchors.length}</sub>{/if}</button
+            >
+            <button
+              class="icon"
+              disabled={!c.anchors.length}
+              title={c.anchors.length ? `Remove the location box${c.anchors.length > 1 ? 'es' : ''}` : 'No location box'}
+              onclick={() => (c.anchors = [])}>⌀</button
+            >
+            <button class="icon danger" title="Delete chapter" onclick={() => confirm(`Delete chapter “${c.title}” and its subchapters?`) && app.removeChapter(c.id)}>✕</button>
+          </span>
         {:else}
           <button
             class="ch"
@@ -269,6 +271,19 @@
   }
   sub {
     font-size: 0.6em;
+  }
+  /* a row's buttons show only where they are wanted, so the titles get the width */
+  .acts {
+    display: none;
+    flex: none;
+    gap: 0.15rem;
+    align-items: center;
+  }
+  li:hover .acts,
+  li:focus-within .acts,
+  li.current .acts,
+  .acts.shown {
+    display: inline-flex;
   }
   .hint {
     font-size: 0.85em;
