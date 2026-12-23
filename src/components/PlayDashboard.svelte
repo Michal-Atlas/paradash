@@ -68,16 +68,11 @@
     margin-bottom: 0.4rem;
   }
   .chsrc summary {
-    color: var(--muted);
     font-size: 0.8rem;
     cursor: pointer;
   }
   .n {
-    color: var(--muted);
     font-weight: normal;
     font-size: 0.8em;
-  }
-  .hint {
-    color: var(--muted);
   }
 </style>

@@ -114,7 +114,7 @@
             onpointerdown={() => (armed = c.id)}
             onpointerup={() => (armed = null)}>⠿</span
           >
-          <input class="title" bind:value={c.title} onfocus={() => app.setCurrent(c.id)} />
+          <input class="title" bind:value={c.title} title={c.title} onfocus={() => app.setCurrent(c.id)} />
           <button
             class="icon"
             disabled={!c.anchors.length && !c.page}
@@ -198,7 +198,6 @@
   }
   .handle {
     cursor: grab;
-    color: var(--muted);
     padding: 0 0.15rem;
     user-select: none;
   }
@@ -221,13 +220,13 @@
     padding: 0.4rem;
     margin-top: 0.3rem;
     font-size: 0.8em;
-    color: var(--muted);
     border: 1px dashed var(--line);
     border-radius: 4px;
   }
   .ch {
     flex: 1;
     display: flex;
+    align-items: baseline;
     gap: 0.4rem;
     text-align: left;
     background: none;
@@ -253,11 +252,11 @@
   .n,
   .p {
     font-size: 0.75em;
-    color: var(--muted);
   }
   .title {
     flex: 1;
     min-width: 0;
+    text-overflow: ellipsis;
     border-color: transparent;
     background: transparent;
   }
@@ -272,7 +271,6 @@
     font-size: 0.6em;
   }
   .hint {
-    color: var(--muted);
     font-size: 0.85em;
   }
   .hint.small {

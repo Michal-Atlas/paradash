@@ -87,12 +87,12 @@
       <button role="menuitem" onclick={startChapter}><span class="ic">§</span>Chapter location…</button>
     </div>
     <footer>
-      <span class="muted">Text turned?</span>
+      <span class="note">Text turned?</span>
       <span class="seg" role="group" aria-label="Turn the box">
         <button title="Turn the preview left 90°" onclick={() => turn(-90)}>⟲</button>
         <button title="Turn the preview right 90°" onclick={() => turn(90)}>⟳</button>
       </span>
-      <span class="muted" class:on={rot}>{rot ? `${rot}°` : 'no'}</span>
+      <span class="note" class:on={rot}>{rot ? `${rot}°` : 'no'}</span>
       <span class="grow"></span>
       <button class="icon" title="Close (Esc)" onclick={onclose}>✕</button>
     </footer>
@@ -182,7 +182,6 @@
     background: var(--hover);
   }
   .ic {
-    color: var(--muted);
     text-align: center;
   }
   /* forms: labels in one column, fields in the other */
@@ -194,7 +193,6 @@
     padding: 0.5rem 0.5rem 0;
   }
   form label {
-    color: var(--muted);
     font-size: 0.85em;
   }
   form input,
@@ -217,11 +215,10 @@
   .grow {
     flex: 1;
   }
-  .muted {
-    color: var(--muted);
+  .note {
     font-size: 0.85em;
   }
-  .muted.on {
+  .note.on {
     color: var(--warn);
   }
   .primary:not(:disabled) {

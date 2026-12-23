@@ -37,7 +37,7 @@
       <strong>{e.name}</strong>
       <span class="spacer"></span>
       {#if app.editing}
-        <button class="icon" title={e.pinned ? 'Unpin' : 'Pin'} onclick={() => (e.pinned = !e.pinned)}>{e.pinned ? '📌' : '📍'}</button>
+        <button class="icon" title={e.pinned ? 'Unpin' : 'Pin (always show)'} class:on={e.pinned} onclick={() => (e.pinned = !e.pinned)}>📌</button>
         <button class="icon" title="Edit" onclick={() => app.openEntity(e.id)}>✎</button>
       {:else}
         {#if e.pinned}<span title="Pinned">📌</span>{/if}
@@ -45,7 +45,7 @@
       {/if}
     </header>
     <EntityBoxes anchors={e.anchors} />
-    {#if !e.anchors.length}<p class="muted">No boxes yet.</p>{/if}
+    {#if !e.anchors.length}<p class="note">No boxes yet.</p>{/if}
     {#if e.chapters.length}
       <footer>{e.chapters.map((c) => app.chapterById.get(c)?.title ?? c).join(' · ')}</footer>
     {/if}
@@ -77,8 +77,7 @@
     flex: 1;
   }
   footer,
-  .muted {
-    color: var(--muted);
+  .note {
     font-size: 0.8em;
     margin: 0;
   }

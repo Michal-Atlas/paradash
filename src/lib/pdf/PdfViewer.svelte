@@ -276,7 +276,7 @@
   {#if app.editing && locating}
     <span class="locating">Draw the location of <b>{locating.title}</b> <button class="icon" title="Stop (Esc)" onclick={() => (app.locateChapterId = null)}>✕</button></span>
   {:else if app.editing}
-    <span class="muted">
+    <span class="note">
       drag to draw a box{#if target}{' · '}<b>Shift</b>+drag adds a box to <b>{target.name}</b>{/if}
     </span>
   {/if}
@@ -321,9 +321,6 @@
   .locating {
     color: var(--chapter);
   }
-  .muted {
-    color: var(--muted);
-  }
   .added {
     color: var(--warn);
   }
@@ -339,9 +336,12 @@
   .pageno > span:first-child {
     padding-right: 0;
   }
+  /* "/ 12" in the same face and size as the page number in front of it */
   .pageno > input + span {
     border-left: 0 !important;
     padding-left: 0.2rem;
+    font-family: var(--mono);
+    font-size: 0.85em;
   }
   .scroller {
     position: relative;

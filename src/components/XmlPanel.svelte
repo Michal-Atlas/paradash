@@ -41,7 +41,6 @@
     gap: 0.4rem;
   }
   .hint {
-    color: var(--muted);
     font-size: 0.85rem;
   }
   .err {

@@ -109,11 +109,15 @@
     padding: 0.4rem 0.6rem;
   }
   legend {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 0 0.3rem;
     font-size: 0.85rem;
-    color: var(--muted);
   }
   label.inherited {
-    color: var(--muted);
+    font-style: italic;
   }
   .chapters {
     display: flex;
@@ -121,11 +125,10 @@
     gap: 0.1rem;
   }
   .small {
-    font-size: 0.75rem;
-    padding: 0 0.4rem;
+    font-size: 0.8rem;
+    padding: 0.1rem 0.45rem;
   }
   .hint {
-    color: var(--muted);
     font-size: 0.8rem;
   }
 </style>

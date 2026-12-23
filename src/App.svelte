@@ -241,10 +241,7 @@
     border-bottom: 1px solid var(--line);
     background: var(--bg);
   }
-  /* the header stays quiet (grey) until the pointer is on it */
-  .top:not(:hover) .logo {
-    color: var(--muted);
-  }
+  /* the header's button borders stay hidden until the pointer is on it */
   .top:not(:hover) :global(.seg) {
     border-color: transparent;
   }
@@ -268,9 +265,8 @@
   .spacer {
     flex: 1;
   }
-  /* the mode button always shows the current mode, so it reads as a state, not a muted action */
+  /* the mode button always shows the current mode */
   .top :global(.seg > .mode) {
-    color: var(--fg);
     min-width: 4.6em;
     justify-content: center;
   }
@@ -346,7 +342,6 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--muted);
   }
   .right {
     display: flex;
@@ -369,13 +364,9 @@
     border-bottom-color: var(--accent);
     color: var(--fg);
   }
-  .tabs button:not(.on) {
-    color: var(--muted);
-  }
   .n {
     font-size: 0.7em;
     margin-left: 0.3em;
-    color: var(--muted);
   }
   .panel {
     overflow: auto;

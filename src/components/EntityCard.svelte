@@ -56,6 +56,5 @@
   }
   .n {
     font-size: 0.75rem;
-    color: var(--muted);
   }
 </style>
