@@ -12,10 +12,12 @@ interface LayoutData {
   editing: boolean;
   /** accent colour: one of the security clearances (IR R O Y G B I V U) */
   tint: string;
+  /** the one pane shown on a narrow (phone) screen */
+  mobilePane: Pane;
 }
 
 const KEY = 'paradash.layout';
-const DEFAULT: LayoutData = { show: { chapters: true, source: true, panel: true }, chaptersW: 240, panelW: 440, boxPageW: 1000, editing: true, tint: 'G' };
+const DEFAULT: LayoutData = { show: { chapters: true, source: true, panel: true }, chaptersW: 240, panelW: 440, boxPageW: 1000, editing: true, tint: 'G', mobilePane: 'panel' };
 
 function load(): LayoutData {
   try {
@@ -28,9 +30,23 @@ function load(): LayoutData {
 }
 
 export const MIN_W = 140;
+/** screens at most this wide show one pane at a time, with a bar at the bottom to switch */
+export const NARROW_QUERY = '(max-width: 640px)';
 
 class Layout {
   #d = $state<LayoutData>(typeof localStorage !== 'undefined' ? load() : structuredClone(DEFAULT));
+  #narrow = $state(typeof matchMedia !== 'undefined' && matchMedia(NARROW_QUERY).matches);
+
+  /** a phone-sized screen: one pane at a time and no editing */
+  get narrow() {
+    return this.#narrow;
+  }
+  get mobilePane() {
+    return this.#d.mobilePane;
+  }
+  set mobilePane(p: Pane) {
+    this.#d.mobilePane = p;
+  }
 
   get show() {
     return this.#d.show;
@@ -78,6 +94,10 @@ class Layout {
   }
 
   constructor() {
+    if (typeof matchMedia !== 'undefined') {
+      const mq = matchMedia(NARROW_QUERY);
+      mq.addEventListener('change', () => (this.#narrow = mq.matches));
+    }
     $effect.root(() => {
       $effect(() => {
         if (typeof document !== 'undefined') document.documentElement.dataset.tint = this.#d.tint;

@@ -85,8 +85,12 @@
   <canvas bind:this={canvas} style:width="{width}px" style:height="{height}px"></canvas>
   {#each chapterOverlays as o, i (i)}
     {#each o.rects as r, j (j)}
+      <!-- on a phone the tags are hidden and the boxes themselves are tapped -->
+      <!-- svelte-ignore a11y_click_events_have_key_events -->
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div
         class="cov"
+        onclick={() => app.setCurrent(o.c.id)}
         class:cur={o.c.id === app.adv.session.current}
         style:left="{r.x * 100}%"
         style:top="{r.y * 100}%"
@@ -105,8 +109,11 @@
   {/if}
   {#each overlays as o, i (i)}
     {#each o.rects as r, j (j)}
+      <!-- svelte-ignore a11y_click_events_have_key_events -->
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div
         class="ov"
+        onclick={() => app.openEntity(o.e.id)}
         class:sel={o.e.id === app.selectedEntityId}
         class:hov={o.e.id === app.hoverEntityId}
         style:left="{r.x * 100}%"
