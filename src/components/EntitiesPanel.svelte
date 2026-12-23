@@ -74,18 +74,20 @@
       bind:value={q}
       onkeydown={(e) => app.editing && e.key === 'Enter' && !list.length && create()}
     />
-    <select bind:value={type}>
-      <option value="">all types</option>
-      {#each ENTITY_TYPES as t (t)}<option value={t}>{t}</option>{/each}
-    </select>
-    <label><input type="checkbox" bind:checked={onlyInPlay} /> in play</label>
-    {#if app.editing}
-      <button onclick={create} title="Create entity">＋</button>
-      <button
-        onclick={() => confirm('Sort all entities by name? (This replaces the order you arranged.)') && app.sortEntitiesByName()}
-        title="Sort all entities by name">A–Z</button
-      >
-    {/if}
+    <div class="opts">
+      <select bind:value={type}>
+        <option value="">all types</option>
+        {#each ENTITY_TYPES as t (t)}<option value={t}>{t}</option>{/each}
+      </select>
+      <label><input type="checkbox" bind:checked={onlyInPlay} /> in play</label>
+      {#if app.editing}
+        <button onclick={create} title="Create entity">＋</button>
+        <button
+          onclick={() => confirm('Sort all entities by name? (This replaces the order you arranged.)') && app.sortEntitiesByName()}
+          title="Sort all entities by name">A–Z</button
+        >
+      {/if}
+    </div>
   </div>
   <ul>
     {#each list as e (e.id)}
@@ -137,13 +139,27 @@
     margin-bottom: 0.4rem;
     flex-wrap: wrap;
   }
+  /* wide enough for the whole placeholder; the other controls wrap below it when the pane is narrow */
   .filters input[type='search'] {
     flex: 1;
-    min-width: 10rem;
+    min-width: 15rem;
+  }
+  /* the controls after the search field wrap as one group */
+  .opts {
+    display: flex;
+    gap: 0.3rem;
+    align-items: center;
+    flex: none;
   }
   .filters label {
-    font-size: 0.8rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.85rem;
     white-space: nowrap;
+  }
+  .filters label input {
+    margin: 0;
   }
   ul {
     list-style: none;

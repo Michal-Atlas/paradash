@@ -114,7 +114,7 @@
             onpointerdown={() => (armed = c.id)}
             onpointerup={() => (armed = null)}>⠿</span
           >
-          <input class="title" bind:value={c.title} onfocus={() => app.setCurrent(c.id)} />
+          <input class="title" bind:value={c.title} title={c.title} onfocus={() => app.setCurrent(c.id)} />
           <button
             class="icon"
             disabled={!c.anchors.length && !c.page}
@@ -255,6 +255,7 @@
   .title {
     flex: 1;
     min-width: 0;
+    text-overflow: ellipsis;
     border-color: transparent;
     background: transparent;
   }

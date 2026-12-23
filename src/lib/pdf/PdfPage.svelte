@@ -213,10 +213,13 @@
   .nth {
     font-size: 0.9em;
   }
+  /* in the margin beside the page's bottom corner, not in the narrow gap to the next page */
   .pno {
     position: absolute;
-    bottom: -1.1rem;
-    right: 0;
-    font-size: 0.7rem;
+    bottom: 0;
+    left: 100%;
+    margin-left: 6px;
+    font-family: var(--mono);
+    font-size: 0.75rem;
   }
 </style>
