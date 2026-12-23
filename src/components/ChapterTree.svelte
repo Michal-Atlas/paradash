@@ -198,7 +198,6 @@
   }
   .handle {
     cursor: grab;
-    color: var(--muted);
     padding: 0 0.15rem;
     user-select: none;
   }
@@ -221,7 +220,6 @@
     padding: 0.4rem;
     margin-top: 0.3rem;
     font-size: 0.8em;
-    color: var(--muted);
     border: 1px dashed var(--line);
     border-radius: 4px;
   }
@@ -253,7 +251,6 @@
   .n,
   .p {
     font-size: 0.75em;
-    color: var(--muted);
   }
   .title {
     flex: 1;
@@ -272,7 +269,6 @@
     font-size: 0.6em;
   }
   .hint {
-    color: var(--muted);
     font-size: 0.85em;
   }
   .hint.small {

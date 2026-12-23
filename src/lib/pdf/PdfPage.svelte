@@ -151,10 +151,10 @@
   .ov.sel {
     background: var(--anchor-sel-bg-pdf);
   }
+  /* multiplied like the other overlays, so the PDF's text under it stays black instead of washing out */
   .ov.hov {
     background: var(--anchor-hov-bg-pdf);
     outline: 2px solid var(--accent);
-    mix-blend-mode: normal;
   }
   .cov {
     position: absolute;
@@ -211,7 +211,6 @@
     z-index: 3;
   }
   .nth {
-    opacity: 0.7;
     font-size: 0.9em;
   }
   .pno {
@@ -219,6 +218,5 @@
     bottom: -1.1rem;
     right: 0;
     font-size: 0.7rem;
-    color: var(--muted);
   }
 </style>

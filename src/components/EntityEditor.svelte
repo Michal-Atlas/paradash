@@ -110,10 +110,9 @@
   }
   legend {
     font-size: 0.85rem;
-    color: var(--muted);
   }
   label.inherited {
-    color: var(--muted);
+    font-style: italic;
   }
   .chapters {
     display: flex;
@@ -125,7 +124,6 @@
     padding: 0 0.4rem;
   }
   .hint {
-    color: var(--muted);
     font-size: 0.8rem;
   }
 </style>

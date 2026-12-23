@@ -74,6 +74,5 @@
   }
   .where {
     font-size: 0.75em;
-    color: var(--muted);
   }
 </style>

@@ -95,7 +95,6 @@
     gap: 0.4rem;
     align-items: center;
     padding: 0.4rem 0.75rem;
-    color: var(--muted);
     font-size: 0.9rem;
   }
   .spacer {

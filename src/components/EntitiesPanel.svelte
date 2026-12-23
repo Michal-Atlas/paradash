@@ -169,18 +169,10 @@
     flex: none;
     padding: 0.2rem 0.45rem;
     cursor: help;
-    opacity: 0.35;
     font-size: 0.85em;
-  }
-  li:hover .peek {
-    opacity: 0.8;
-  }
-  .peek:hover {
-    opacity: 1;
   }
   .handle {
     cursor: grab;
-    color: var(--muted);
     padding: 0 0.3rem;
     user-select: none;
   }
@@ -203,7 +195,6 @@
   }
   .boxn {
     font-size: 0.75rem;
-    color: var(--muted);
   }
   .nm {
     font-weight: 600;
@@ -211,14 +202,12 @@
   .chs {
     flex: 1;
     text-align: right;
-    color: var(--muted);
     font-size: 0.75rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .hint {
-    color: var(--muted);
     padding: 0.5rem 0;
   }
   .back {

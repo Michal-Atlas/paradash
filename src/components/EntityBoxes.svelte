@@ -159,11 +159,9 @@
   }
   .where {
     font-size: 0.72rem;
-    color: var(--muted);
     padding: 0 0.2rem;
   }
   .hint {
-    color: var(--muted);
     font-size: 0.85rem;
   }
 </style>
