@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { app, type Tab } from './lib/state/app.svelte';
-  import { downloadText, clearSaved } from './lib/state/persist';
+  import { downloadText } from './lib/state/persist';
+  import AdventureMenu from './components/AdventureMenu.svelte';
   import type { PendingSelection } from './lib/selection';
   import { slugify } from './lib/pdf/pdf';
   import ChapterTree from './components/ChapterTree.svelte';
@@ -39,7 +40,7 @@
     try {
       for (const f of Array.from(files)) {
         if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') await app.attachPdf(f);
-        else if (/\.xml$/i.test(f.name)) await app.loadXml(await f.text());
+        else if (/\.xml$/i.test(f.name)) await app.openXml(await f.text());
         else throw new Error(`${f.name}: open a PDF or a .paradash.xml file`);
       }
       app.error = app.error?.startsWith('Note:') ? app.error : null;
@@ -53,13 +54,6 @@
 
   function exportXml() {
     downloadText(`${slugify(app.adv.title)}.paradash.xml`, app.exportXml());
-  }
-
-  async function reset(sample: boolean) {
-    if (!confirm('Discard the current adventure? (Export it first if you want to keep it.)')) return;
-    await clearSaved();
-    if (sample) await app.loadSample();
-    else app.newAdventure();
   }
 
   const TABS: [Tab, string][] = [
@@ -114,6 +108,7 @@
 
 <header class="top">
   <span class="logo" title="Paradash — The Computer is your friend">Paradash</span>
+  <AdventureMenu onopen={() => fileInput?.click()} />
   <input class="title" bind:value={app.adv.title} placeholder="Adventure title" title="Adventure title (click to rename)" aria-label="Adventure title" />
   <span class="spacer"></span>
   <input bind:this={fileInput} type="file" accept=".xml,.pdf,application/pdf" multiple hidden onchange={(e) => openFiles(e.currentTarget.files)} />
@@ -140,16 +135,13 @@
       {/each}
     </div>
     <div class="seg" role="group" aria-label="File">
-      <Toolbar.Button onclick={() => fileInput?.click()} disabled={busy} title="Open a PDF or an adventure XML file (or drop it on the page)">{busy ? '…' : 'Open'}</Toolbar.Button>
+      <Toolbar.Button onclick={() => fileInput?.click()} disabled={busy} title="Open an adventure XML file (added to your adventures) or a PDF for this adventure; or drop it on the page">{busy ? '…' : 'Open'}</Toolbar.Button>
       <Toolbar.Button onclick={exportXml} title="Download adventure XML">Export</Toolbar.Button>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger title="More">
           {#snippet child({ props })}<Toolbar.Button {...props}>⋯</Toolbar.Button>{/snippet}
         </DropdownMenu.Trigger>
         <DropdownMenu.Content class="dropdown" align="end" sideOffset={4}>
-          <DropdownMenu.Item class="item" onSelect={() => reset(false)}>New empty adventure</DropdownMenu.Item>
-          <DropdownMenu.Item class="item" onSelect={() => reset(true)}>Load sample adventure</DropdownMenu.Item>
-          <DropdownMenu.Separator class="sep" />
           <DropdownMenu.Group>
             <DropdownMenu.GroupHeading class="heading">Tint (clearance)</DropdownMenu.GroupHeading>
             <DropdownMenu.RadioGroup class="tints" value={layout.tint} onValueChange={(v: string) => (layout.tint = v)}>
