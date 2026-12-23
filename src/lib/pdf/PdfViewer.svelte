@@ -336,9 +336,12 @@
   .pageno > span:first-child {
     padding-right: 0;
   }
+  /* "/ 12" in the same face and size as the page number in front of it */
   .pageno > input + span {
     border-left: 0 !important;
     padding-left: 0.2rem;
+    font-family: var(--mono);
+    font-size: 0.85em;
   }
   .scroller {
     position: relative;

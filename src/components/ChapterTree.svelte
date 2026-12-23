@@ -226,6 +226,7 @@
   .ch {
     flex: 1;
     display: flex;
+    align-items: baseline;
     gap: 0.4rem;
     text-align: left;
     background: none;

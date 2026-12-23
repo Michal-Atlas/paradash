@@ -37,7 +37,7 @@
       <strong>{e.name}</strong>
       <span class="spacer"></span>
       {#if app.editing}
-        <button class="icon" title={e.pinned ? 'Unpin' : 'Pin'} onclick={() => (e.pinned = !e.pinned)}>{e.pinned ? '📌' : '📍'}</button>
+        <button class="icon" title={e.pinned ? 'Unpin' : 'Pin (always show)'} class:on={e.pinned} onclick={() => (e.pinned = !e.pinned)}>📌</button>
         <button class="icon" title="Edit" onclick={() => app.openEntity(e.id)}>✎</button>
       {:else}
         {#if e.pinned}<span title="Pinned">📌</span>{/if}
