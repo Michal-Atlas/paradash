@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app } from '../lib/state/app.svelte';
   import type { DropPlace } from '../lib/model/conditions';
+  import { layout } from '../lib/state/layout.svelte';
 
   const editing = $derived(app.editing);
   /** the row whose drag handle is held (only that row is draggable, so the inputs stay usable) */
@@ -66,6 +67,15 @@
     overEnd = false;
   }
 
+  /** Makes a chapter current; on a phone this also shows what is in play in it. */
+  function play(id: string) {
+    app.setCurrent(id);
+    if (layout.narrow) {
+      app.tab = 'play';
+      layout.mobilePane = 'panel';
+    }
+  }
+
   const currentIdx = $derived(app.flatChapters.findIndex((f) => f.chapter.id === app.adv.session.current));
   function step(d: -1 | 1) {
     const f = app.flatChapters[currentIdx + d];
@@ -82,10 +92,13 @@
   {#if !app.adv.chapters.length}
     <p class="hint">
       {#if editing}No chapters yet. Add one below, draw a box around a heading in the PDF and pick “Chapter location…”, or import the PDF outline.
+      {:else if layout.narrow}No chapters yet. Add them on a wider screen, in edit mode.
       {:else}No chapters yet. Switch to edit mode to add some.{/if}
     </p>
   {:else if editing}
     <p class="hint small">Drag a chapter by its ⠿ handle onto another to make it a subchapter, or onto a row's top or bottom edge to move it there. Point at a chapter for its buttons: ⤴ jumps to it in the PDF, ⌖ then draw a box on the PDF to mark where the chapter is; ⌀ removes it.</p>
+  {:else if layout.narrow}
+    <p class="hint small">Tap a chapter to play it.</p>
   {:else}
     <p class="hint small">Click a chapter to play it; double-click to jump to it in the PDF.</p>
   {/if}
@@ -140,7 +153,7 @@
           <button
             class="ch"
             title="Click: make current · Double-click: show in document"
-            onclick={() => app.setCurrent(c.id)}
+            onclick={() => play(c.id)}
             ondblclick={() => (app.setCurrent(c.id), app.goToChapter(c.id))}
           >
             <span class="t">{c.title}</span>

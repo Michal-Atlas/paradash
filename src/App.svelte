@@ -73,9 +73,16 @@
     ['source', 'PDF', '▤'],
     ['panel', 'Entities & play', '▦'],
   ];
+  const MOBILE_LABEL: Record<Pane, string> = { chapters: 'Chapters', source: 'PDF', panel: 'Play' };
   const shownCount = $derived(PANES.filter(([p]) => layout.show[p]).length);
+  /** the panes on screen: on a phone just the one picked in the bottom bar */
+  const shown = $derived<Record<Pane, boolean>>(
+    layout.narrow ? { chapters: layout.mobilePane === 'chapters', source: layout.mobilePane === 'source', panel: layout.mobilePane === 'panel' } : layout.show,
+  );
   /** the pane that takes the remaining width */
-  const flexPane = $derived<Pane>(layout.show.source ? 'source' : layout.show.panel ? 'panel' : 'chapters');
+  const flexPane = $derived<Pane>(shown.source ? 'source' : shown.panel ? 'panel' : 'chapters');
+  /** the XML tab is only there in edit mode (a phone is never in edit mode) */
+  const tab = $derived<Tab>(app.tab === 'xml' && !app.editing ? 'play' : app.tab);
   let mainW = $state(1200);
 
   /** Dragging a divider: `which` is the side pane whose width it changes. */
@@ -112,12 +119,13 @@
 
 <svelte:window ondragover={(e) => e.preventDefault()} {ondrop} />
 
-<header class="top">
+<header class="top" class:narrow={layout.narrow}>
   <span class="logo" title="Paradash — The Computer is your friend">Paradash</span>
   <input class="title" bind:value={app.adv.title} placeholder="Adventure title" title="Adventure title (click to rename)" aria-label="Adventure title" />
   <span class="spacer"></span>
   <input bind:this={fileInput} type="file" accept=".xml,.pdf,application/pdf" multiple hidden onchange={(e) => openFiles(e.currentTarget.files)} />
   <Toolbar.Root class="bar" aria-label="Paradash">
+    {#if !layout.narrow}
     <div class="seg" role="group" aria-label="Mode">
       <Toolbar.Button
         class="mode"
@@ -139,6 +147,7 @@
         >
       {/each}
     </div>
+    {/if}
     <div class="seg" role="group" aria-label="File">
       <Toolbar.Button onclick={() => fileInput?.click()} disabled={busy} title="Open a PDF or an adventure XML file (or drop it on the page)">{busy ? '…' : 'Open'}</Toolbar.Button>
       <Toolbar.Button onclick={exportXml} title="Download adventure XML">Export</Toolbar.Button>
@@ -185,8 +194,8 @@
   </div>
 {/if}
 
-<main bind:clientWidth={mainW}>
-  {#if layout.show.chapters}
+<main bind:clientWidth={mainW} class:narrow={layout.narrow}>
+  {#if shown.chapters}
     <aside class="left" class:grow={flexPane === 'chapters'} style:width={flexPane === 'chapters' ? null : `${layout.chaptersW}px`}>
       <ChapterTree />
     </aside>
@@ -195,7 +204,7 @@
       <div class="split" title="Drag to resize" onpointerdown={(e) => startResize(e, 'chapters')}></div>
     {/if}
   {/if}
-  <section class="center" class:gone={!layout.show.source}>
+  <section class="center" class:gone={!shown.source}>
     {#if app.pdf}
       <PdfViewer onselect={(s) => (pending = s)} />
     {:else if !app.pdfMissing}
@@ -204,27 +213,37 @@
       </div>
     {/if}
   </section>
-  {#if layout.show.panel}
-    {#if layout.show.source}
+  {#if shown.panel}
+    {#if shown.source}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="split" title="Drag to resize" onpointerdown={(e) => startResize(e, 'panel')}></div>
     {/if}
     <aside class="right" class:grow={flexPane === 'panel'} style:width={flexPane === 'panel' ? null : `${layout.panelW}px`}>
       <nav class="tabs">
         {#each TABS.filter(([t]) => app.editing || t !== 'xml') as [t, label] (t)}
-          <button class:on={app.tab === t} onclick={() => (app.tab = t)}>
+          <button class:on={tab === t} onclick={() => (app.tab = t)}>
             {label}{#if t === 'play'}<span class="n">{app.inPlayEntities.length}</span>{/if}{#if t === 'entities'}<span class="n">{app.adv.entities.length}</span>{/if}
           </button>
         {/each}
       </nav>
       <div class="panel">
-        {#if app.tab === 'play'}<PlayDashboard />
-        {:else if app.tab === 'entities'}<EntitiesPanel />
+        {#if tab === 'play'}<PlayDashboard />
+        {:else if tab === 'entities'}<EntitiesPanel />
         {:else}<XmlPanel />{/if}
       </div>
     </aside>
   {/if}
 </main>
+
+{#if layout.narrow}
+  <nav class="bottom" aria-label="Panes">
+    {#each PANES as [p, label, icon] (p)}
+      <button class:on={layout.mobilePane === p} aria-pressed={layout.mobilePane === p} onclick={() => (layout.mobilePane = p)}>
+        <span class="ic">{icon}</span>{MOBILE_LABEL[p]}
+      </button>
+    {/each}
+  </nav>
+{/if}
 
 {#if pending && app.editing}
   <SelectionPopover sel={pending} onclose={() => (pending = null)} />
@@ -264,6 +283,50 @@
   }
   .spacer {
     flex: 1;
+  }
+  /* a phone: no logo, and the title gives way to the buttons */
+  .top.narrow {
+    padding: 0.3rem 0.4rem;
+    gap: 0.3rem;
+  }
+  .top.narrow .logo,
+  .top.narrow .spacer {
+    display: none;
+  }
+  .top.narrow .title {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .top.narrow :global(.seg) {
+    border-color: var(--line);
+  }
+  .bottom {
+    display: flex;
+    border-top: 1px solid var(--line);
+    background: var(--bg);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .bottom button {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.1rem;
+    border: none;
+    border-radius: 0;
+    border-top: 2px solid transparent;
+    background: none;
+    padding: 0.4rem 0 0.5rem;
+    font-size: 0.85rem;
+  }
+  .bottom button.on {
+    background: none;
+    border-top-color: var(--accent);
+    color: var(--accent);
+  }
+  .bottom .ic {
+    font-size: 1.2rem;
+    line-height: 1;
   }
   /* the mode button always shows the current mode */
   .top :global(.seg > .mode) {
