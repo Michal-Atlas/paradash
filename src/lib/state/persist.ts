@@ -4,7 +4,7 @@ import { parseAdventure } from '../model/xml';
 const store = typeof indexedDB !== 'undefined' ? createStore('paradash', 'kv') : undefined;
 
 // ---------------------------------------------------------------- saved adventures
-// Every adventure is stored as XML under `adv:<id>`; `library` lists them for the switch menu.
+// Every adventure is stored as XML under `adv:<its UUID>`; `library` lists them for the switch menu.
 // Versions before the library kept one adventure under `adventure`; it is moved into the library.
 
 /** One saved adventure, as listed in the switch menu. */
@@ -20,10 +20,6 @@ export interface LibraryEntry {
 
 const LIBRARY = 'library';
 const advKey = (id: string) => 'adv:' + id;
-
-export function newAdventureId(): string {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-}
 
 /** Runs `fn` on the store in one read-write transaction and waits until it is committed. */
 function inTransaction(fn: (s: IDBObjectStore) => void | Promise<void>): Promise<void> {
@@ -41,10 +37,10 @@ export async function loadLibrary(): Promise<LibraryEntry[]> {
     list = (await promisifyRequest(s.get(LIBRARY))) ?? [];
     const old: string | undefined = await promisifyRequest(s.get('adventure'));
     if (old === undefined) return;
-    const id = newAdventureId();
-    s.put(old, advKey(id));
+    const e = { ...entryOf(old), updated: Date.now() };
+    s.put(old, advKey(e.id));
     s.delete('adventure');
-    list = [...list, { ...entryOf(old), id, updated: Date.now() }];
+    list = [...list, e];
     s.put(list, LIBRARY);
   });
   return sortLibrary(list);
@@ -55,12 +51,12 @@ export function sortLibrary(list: LibraryEntry[]): LibraryEntry[] {
 }
 
 /** the library entry for an adventure saved before the library existed */
-function entryOf(xml: string): Omit<LibraryEntry, 'id' | 'updated'> {
+function entryOf(xml: string): Omit<LibraryEntry, 'updated'> {
   try {
     const adv = parseAdventure(xml);
-    return { title: adv.title, pdf: adv.source.name, sha256: adv.source.sha256 };
+    return { id: adv.id ?? crypto.randomUUID(), title: adv.title, pdf: adv.source.name, sha256: adv.source.sha256 };
   } catch {
-    return { title: 'Untitled adventure' };
+    return { id: crypto.randomUUID(), title: 'Untitled adventure' };
   }
 }
 

@@ -52,6 +52,8 @@
     }
   }
 
+  const OPEN_HINT = 'Open an adventure XML file (added to your adventures, or replacing the one it was exported from) or a PDF for this adventure; or drop it on the page';
+
   function exportXml() {
     downloadText(`${slugify(app.adv.title)}.paradash.xml`, app.exportXml());
   }
@@ -105,13 +107,25 @@
     document.body.classList.add('resizing');
   }
 
+  /** Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) undo and redo, except while typing, where they act on the text */
+  function onkeydown(ev: KeyboardEvent) {
+    if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
+    const t = ev.target as HTMLElement | null;
+    if (t?.closest('input, textarea, select, [contenteditable]')) return;
+    const k = ev.key.toLowerCase();
+    if (k === 'z' && !ev.shiftKey) app.undo();
+    else if ((k === 'z' && ev.shiftKey) || k === 'y') app.redo();
+    else return;
+    ev.preventDefault();
+  }
+
   function ondrop(ev: DragEvent) {
     ev.preventDefault();
     openFiles(ev.dataTransfer?.files ?? null);
   }
 </script>
 
-<svelte:window ondragover={(e) => e.preventDefault()} {ondrop} />
+<svelte:window ondragover={(e) => e.preventDefault()} {ondrop} {onkeydown} />
 
 <header class="top" class:narrow={layout.narrow}>
   <span class="logo" title="Paradash — The Computer is your friend">Paradash</span>
@@ -143,8 +157,12 @@
       {/each}
     </div>
     {/if}
+    <div class="seg" role="group" aria-label="History">
+      <Toolbar.Button onclick={() => app.undo()} disabled={!app.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">↶</Toolbar.Button>
+      <Toolbar.Button onclick={() => app.redo()} disabled={!app.canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</Toolbar.Button>
+    </div>
     <div class="seg" role="group" aria-label="File">
-      <Toolbar.Button onclick={() => fileInput?.click()} disabled={busy} title="Open an adventure XML file (added to your adventures) or a PDF for this adventure; or drop it on the page">{busy ? '…' : 'Open'}</Toolbar.Button>
+      <Toolbar.Button onclick={() => fileInput?.click()} disabled={busy} title={OPEN_HINT}>{busy ? '…' : 'Open'}</Toolbar.Button>
       <Toolbar.Button onclick={exportXml} title="Download adventure XML">Export</Toolbar.Button>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger title="More">

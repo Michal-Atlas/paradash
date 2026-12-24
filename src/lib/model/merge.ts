@@ -147,7 +147,9 @@ function mergeChapters(b: Chapter[], m: Chapter[], t: Chapter[], prefer: Side, c
 export function mergeAdventures(base: Adventure, mine: Adventure, theirs: Adventure, prefer: Side): MergeResult {
   const conflicts: string[] = [];
   const top = (k: string) => () => conflicts.push(k);
+  const id = mine.id ?? theirs.id;
   const adv: Adventure = {
+    ...(id ? { id } : {}),
     title: pick(base.title, mine.title, theirs.title, prefer, top('the title')),
     source: pick(base.source, mine.source, theirs.source, prefer, top('the PDF')),
     session: mergeRecord(base.session, mine.session, theirs.session, prefer, () => {}) ?? {},

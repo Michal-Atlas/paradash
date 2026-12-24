@@ -79,6 +79,8 @@ export function parseAdventure(xml: string): Adventure {
 
   const adv = emptyAdventure();
   adv.title = root.getAttribute('title') ?? adv.title;
+  const id = root.getAttribute('id');
+  if (id) adv.id = id;
 
   const src = kid(root, 'source');
   // version 1 also had kind="text" (pasted text), which is no longer supported
@@ -142,7 +144,7 @@ function entityXml(e: Entity): string {
 }
 
 export function serializeAdventure(adv: Adventure): string {
-  let out = `<?xml version="1.0" encoding="UTF-8"?>\n<adventure${attrs({ version: FORMAT_VERSION, title: adv.title })}>\n`;
+  let out = `<?xml version="1.0" encoding="UTF-8"?>\n<adventure${attrs({ version: FORMAT_VERSION, id: adv.id, title: adv.title })}>\n`;
   if (adv.source.name || adv.source.sha256) out += `  <source${attrs({ name: adv.source.name, sha256: adv.source.sha256 })}/>\n`;
   out += '  <chapters>\n' + adv.chapters.map((c) => chapterXml(c, '    ')).join('') + '  </chapters>\n';
   out += '  <entities>\n' + adv.entities.map(entityXml).join('') + '  </entities>\n';

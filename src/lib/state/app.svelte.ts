@@ -9,7 +9,6 @@ import {
   loadLibrary,
   loadPdf,
   loadSavedXml,
-  newAdventureId,
   onChangedElsewhere,
   rememberActive,
   rememberedActive,
@@ -45,6 +44,14 @@ function uniqueId(base: string, taken: Iterable<string>): string {
   return id;
 }
 
+interface Step {
+  before: Adventure;
+  after: Adventure;
+}
+
+/** undo steps kept per adventure */
+const MAX_UNDO = 200;
+
 class AppState {
   adv = $state<Adventure>(emptyAdventure());
   pdf = $state.raw<PDFDocumentProxy | null>(null);
@@ -66,8 +73,10 @@ class AppState {
   loaded = $state(false);
   /** the saved adventures, most recently changed first (for the switch menu) */
   library = $state.raw<LibraryEntry[]>([]);
-  /** the id the shown adventure is saved under */
+  /** the UUID of the adventure shown */
   activeId = $state('');
+  canUndo = $state(false);
+  canRedo = $state(false);
 
   entityById = $derived(new Map(this.adv.entities.map((e) => [e.id, e])));
   flatChapters = $derived(flattenChapters(this.adv.chapters));
@@ -95,8 +104,6 @@ class AppState {
   // merged (see model/merge.ts) and the result is stored and shown here.
   #base: Adventure = emptyAdventure();
   #baseXml: string | undefined;
-  /** the next save replaces what is stored (after New, Open or the sample) instead of merging */
-  #replace = false;
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
   #pdfSha: string | undefined;
 
@@ -106,8 +113,12 @@ class AppState {
         if (!this.loaded) return;
         const xml = serializeAdventure(this.adv);
         clearTimeout(this.#saveTimer);
-        if (xml === this.#baseXml && !this.#replace) return;
-        this.#saveTimer = setTimeout(() => this.#save().catch((e) => (this.error = String(e))), 400);
+        if (xml === this.#baseXml) return;
+        // a change becomes an undo step, and is saved, once there is a short pause
+        this.#saveTimer = setTimeout(() => {
+          this.#record();
+          this.#save().catch((e) => (this.error = String(e)));
+        }, 400);
       });
     });
   }
@@ -143,7 +154,6 @@ class AppState {
     const id = this.activeId;
     const mine = this.#snapshot();
     const mineXml = serializeAdventure(mine);
-    const replace = this.#replace;
     const [base, baseXml] = [this.#base, this.#baseXml];
     let out = mineXml;
     let merged: ReturnType<typeof mergeAdventures> | null = null;
@@ -153,7 +163,7 @@ class AppState {
       (stored) => {
         out = mineXml;
         merged = null;
-        if (replace || stored === undefined || stored === baseXml || stored === mineXml) return mineXml;
+        if (stored === undefined || stored === baseXml || stored === mineXml) return mineXml;
         let theirs: Adventure;
         try {
           theirs = parseAdventure(stored);
@@ -169,7 +179,6 @@ class AppState {
     this.library = await loadLibrary();
     // the user switched to another adventure while this was being saved
     if (id !== this.activeId) return;
-    if (replace) this.#replace = false;
     this.#setBase(out);
     if (merged) {
       const { adv, conflicts } = merged as ReturnType<typeof mergeAdventures>;
@@ -182,13 +191,14 @@ class AppState {
   async #flush() {
     if (!this.loaded) return;
     clearTimeout(this.#saveTimer);
-    if (serializeAdventure(this.adv) !== this.#baseXml || this.#replace) await this.#save();
+    this.#record();
+    if (serializeAdventure(this.adv) !== this.#baseXml) await this.#save();
   }
 
   /** Another tab saved an adventure: update the menu, and merge it in if it is the one shown here. */
   async #changedElsewhere(id: string) {
     this.library = await loadLibrary();
-    if (id !== this.activeId || this.#replace) return;
+    if (id !== this.activeId) return;
     const stored = await loadSavedXml(id);
     if (!stored || stored === this.#baseXml || id !== this.activeId) return;
     const theirs = parseAdventure(stored);
@@ -210,10 +220,13 @@ class AppState {
 
   /** Shows a merged adventure, keeping edits made here since `from` was taken. */
   #show(next: Adventure, from: Adventure) {
+    // edits made here are an undo step of their own; what came from the other tab is not one
+    this.#record();
     const now = this.#snapshot();
     const nowXml = serializeAdventure(now);
     const result = nowXml === serializeAdventure(from) ? next : mergeAdventures(from, now, next, 'mine').adv;
     if (serializeAdventure(result) !== nowXml) this.adv = result;
+    this.#markRecorded();
     if (result.source.sha256 && result.source.sha256 !== this.#pdfSha) this.#openStoredPdf(result.source.sha256);
   }
 
@@ -244,40 +257,62 @@ class AppState {
     await this.#flush();
     const xml = await loadSavedXml(id);
     if (xml === undefined) throw new Error('That adventure is no longer saved in this browser.');
+    const adv = parseAdventure(xml);
+    // saved before adventures had UUIDs: it keeps the one its library entry got
+    adv.id ??= id;
     this.activeId = id;
     rememberActive(id);
-    this.#replace = false;
     this.#setBase(xml);
-    await this.#present(parseAdventure(xml));
+    await this.#present(adv);
+    this.#markRecorded();
+    this.#updateCan();
   }
 
-  /** Adds an adventure (Open, New, the sample) to the saved ones and shows it. */
+  /**
+   * Adds an adventure (Open, New, the sample) to the saved ones and shows it. If one with its
+   * UUID is saved already, that one is replaced instead, as a step that can be undone.
+   */
   async addAdventure(adv: Adventure) {
+    adv.id ??= crypto.randomUUID();
+    if (this.library.some((e) => e.id === adv.id)) {
+      await this.switchTo(adv.id);
+      const before = this.adv.title;
+      await this.#replaceShown(adv);
+      this.notice = `“${before}” was replaced by the opened one; Undo brings it back.`;
+      return;
+    }
     await this.#flush();
-    const id = newAdventureId();
-    this.activeId = id;
-    rememberActive(id);
+    this.activeId = adv.id;
+    rememberActive(adv.id);
     this.#setBase(undefined);
-    this.#replace = true;
     await this.#present(adv);
+    this.#markRecorded();
+    this.#updateCan();
     // saved straight away, so it is in the menu
     await this.#save();
+  }
+
+  /** Replaces the shown adventure's content, as one undo step (it keeps its UUID). */
+  async #replaceShown(adv: Adventure) {
+    this.#record();
+    await this.#present({ ...adv, id: this.activeId });
+    this.#record();
   }
 
   /** Deletes a saved adventure; if it is the one shown, the most recent other one is shown. */
   async deleteAdventure(id: string) {
     if (id === this.activeId) clearTimeout(this.#saveTimer);
     await deleteSaved(id);
+    this.#history.delete(id);
     this.library = await loadLibrary();
     if (id === this.activeId) await this.#afterDelete();
   }
 
   async #afterDelete() {
     this.activeId = '';
-    this.#replace = false;
     const next = this.library[0];
     if (next) await this.switchTo(next.id);
-    else await this.addAdventure(emptyAdventure());
+    else await this.newAdventure();
   }
 
   async loadSample() {
@@ -290,16 +325,84 @@ class AppState {
     await this.addAdventure(parseAdventure(xml));
   }
 
-  /** Opens an adventure XML file as a new saved adventure. */
+  /** Opens an adventure XML file: added as a new adventure, or replacing the one with its UUID. */
   async openXml(xml: string) {
     await this.addAdventure(parseAdventure(xml));
   }
 
-  /** Replaces the shown adventure (the XML panel's Apply); it is then saved as it is, not merged. */
+  /** Replaces the shown adventure with edited XML (the XML panel's Apply), as one undo step. */
   async loadXml(xml: string) {
-    const adv = parseAdventure(xml);
-    this.#replace = true;
-    await this.#present(adv);
+    await this.#replaceShown(parseAdventure(xml));
+  }
+
+  // ------------------------------------------------------------ undo
+  // Each adventure has its own history while the page is open. A step holds the adventure
+  // before and after a change. Undoing merges the step's reversal into what is shown now (the
+  // same merge as between tabs), so later changes, and changes from other tabs, are kept.
+
+  #history = new Map<string, { past: Step[]; future: Step[] }>();
+  /** the adventure as of the last step (or when it was shown); later changes are the next step */
+  #recorded: Adventure | null = null;
+  #recordedXml = '';
+
+  #steps() {
+    let h = this.#history.get(this.activeId);
+    if (!h) this.#history.set(this.activeId, (h = { past: [], future: [] }));
+    return h;
+  }
+
+  #updateCan() {
+    const h = this.#history.get(this.activeId);
+    this.canUndo = !!h?.past.length;
+    this.canRedo = !!h?.future.length;
+  }
+
+  /** Makes the changes since the last step a step. */
+  #record() {
+    const now = this.#snapshot();
+    const xml = serializeAdventure(now);
+    if (xml === this.#recordedXml) return;
+    if (this.#recorded) {
+      const h = this.#steps();
+      h.past.push({ before: this.#recorded, after: now });
+      if (h.past.length > MAX_UNDO) h.past.shift();
+      h.future = [];
+    }
+    this.#recorded = now;
+    this.#recordedXml = xml;
+    this.#updateCan();
+  }
+
+  /** What is shown now is not a change to undo (just switched to, or came from another tab). */
+  #markRecorded() {
+    this.#recorded = this.#snapshot();
+    this.#recordedXml = serializeAdventure(this.#recorded);
+  }
+
+  undo() {
+    this.#step('past', 'future');
+  }
+
+  redo() {
+    this.#step('future', 'past');
+  }
+
+  #step(from: 'past' | 'future', to: 'past' | 'future') {
+    this.#record();
+    const h = this.#steps();
+    const step = h[from].pop();
+    if (!step) return;
+    h[to].push(step);
+    const [done, back] = from === 'past' ? [step.after, step.before] : [step.before, step.after];
+    const { adv } = mergeAdventures(done, this.#snapshot(), back, 'theirs');
+    this.adv = { ...adv, id: this.activeId };
+    this.#markRecorded();
+    this.#updateCan();
+    const sha = adv.source.sha256;
+    if (sha !== this.#pdfSha) {
+      if (sha) this.#openStoredPdf(sha);
+      else this.setPdf(null);
+    }
   }
 
   async setPdf(doc: PDFDocumentProxy | null, sha?: string) {
@@ -308,7 +411,7 @@ class AppState {
   }
 
   newAdventure() {
-    return this.addAdventure(emptyAdventure());
+    return this.addAdventure({ ...emptyAdventure(), id: crypto.randomUUID() });
   }
 
   exportXml(): string {

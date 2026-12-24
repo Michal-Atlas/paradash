@@ -36,7 +36,7 @@
               {lastEdited(e.updated, now)}{e.pdf ? ` · ${e.pdf}` : ''}
             </span>
           </DropdownMenu.Item>
-          <button class="icon danger" title="Delete “{e.title}”" aria-label="Delete “{e.title}”" onclick={() => remove(e.id, e.title)}>✕</button>
+          <button class="icon danger" tabindex="-1" title="Delete “{e.title}”" aria-label="Delete “{e.title}”" onclick={() => remove(e.id, e.title)}>✕</button>
         </div>
       {/each}
     </DropdownMenu.Group>

@@ -18,7 +18,7 @@ These rules keep old files loading in new versions of Paradash. Follow them when
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
-<adventure version="2" title="The Glowing Cheese Incident">
+<adventure version="2" id="0b5c3f1e-7d2a-4e8b-a6c4-93f1d2e85a70" title="The Glowing Cheese Incident">
   <source name="adventure.pdf" sha256="9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"/>
   <chapters>
     <chapter id="act1" title="Act 1: The Briefing" page="1">
@@ -46,6 +46,7 @@ These rules keep old files loading in new versions of Paradash. Follow them when
 | Attribute | Required | Meaning |
 |---|---|---|
 | `version` | yes (missing means 1) | Format version, an integer. Readers refuse a version higher than their own. |
+| `id` | no | A UUID that identifies the adventure. It stays the same through Export and Open, so opening a file whose `id` matches an adventure already saved in the browser replaces that adventure (as a step that can be undone) instead of adding a copy. Paradash gives an adventure without one a new UUID when it is opened. |
 | `title` | no | Adventure title. Default: `Untitled adventure`. |
 
 Children, each at most once and in any order: `<source>`, `<chapters>`, `<entities>`, `<session>`.
@@ -103,6 +104,8 @@ Numbers are written with at most 4 decimals.
 ### Version 2 (current)
 
 Paradash became PDF-only, and entities became boxes only.
+
+- Later addition (optional, so no new version): the root's `id` attribute. Files without it load as before.
 
 - `<source>` has only `name` and `sha256`. A version 1 `kind="text"` source and its text are ignored, leaving the adventure without a PDF. `kind="pdf"` is accepted and ignored.
 - `<entity>` lost `aliases`, `<description>`, `<notes>` and `<when>`. Version 1 files with them load; that content is ignored.

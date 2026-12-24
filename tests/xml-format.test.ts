@@ -15,6 +15,7 @@ describe('docs/xml-format.md', () => {
   it('has examples that load as described', () => {
     const a = parseAdventure(examples[0]);
     expect(a.title).toBe('The Glowing Cheese Incident');
+    expect(a.id).toBe('0b5c3f1e-7d2a-4e8b-a6c4-93f1d2e85a70');
     expect(a.source).toEqual({ name: 'adventure.pdf', sha256: expect.stringMatching(/^[0-9a-f]{64}$/) });
     expect(a.chapters.map((c) => c.id)).toEqual(['act1', 'act2']);
     expect(a.chapters[0].children[0].id).toBe('act1-room');
