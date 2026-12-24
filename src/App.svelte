@@ -162,13 +162,21 @@
       <Toolbar.Button onclick={() => app.redo()} disabled={!app.canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</Toolbar.Button>
     </div>
     <div class="seg" role="group" aria-label="File">
-      <Toolbar.Button onclick={() => fileInput?.click()} disabled={busy} title={OPEN_HINT}>{busy ? '…' : 'Open'}</Toolbar.Button>
-      <Toolbar.Button onclick={exportXml} title="Download adventure XML">Export</Toolbar.Button>
+      {#if !layout.narrow}
+        <Toolbar.Button onclick={() => fileInput?.click()} disabled={busy} title={OPEN_HINT}>{busy ? '…' : 'Open'}</Toolbar.Button>
+        <Toolbar.Button onclick={exportXml} title="Download adventure XML">Export</Toolbar.Button>
+      {/if}
       <DropdownMenu.Root>
         <DropdownMenu.Trigger title="More">
           {#snippet child({ props })}<Toolbar.Button {...props}>⋯</Toolbar.Button>{/snippet}
         </DropdownMenu.Trigger>
         <DropdownMenu.Content class="dropdown" align="end" sideOffset={4}>
+          {#if layout.narrow}
+            <!-- a phone has no room for these in the header -->
+            <DropdownMenu.Item class="item" disabled={busy} onSelect={() => fileInput?.click()}>Open file…</DropdownMenu.Item>
+            <DropdownMenu.Item class="item" onSelect={exportXml}>Export XML</DropdownMenu.Item>
+            <DropdownMenu.Separator class="sep" />
+          {/if}
           <DropdownMenu.Group>
             <DropdownMenu.GroupHeading class="heading">Tint (clearance)</DropdownMenu.GroupHeading>
             <DropdownMenu.RadioGroup class="tints" value={layout.tint} onValueChange={(v: string) => (layout.tint = v)}>
