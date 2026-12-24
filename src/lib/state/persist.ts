@@ -98,6 +98,7 @@ export async function deleteSaved(id: string): Promise<void> {
     const list: LibraryEntry[] = (await promisifyRequest(s.get(LIBRARY))) ?? [];
     left = list.filter((e) => e.id !== id);
     s.delete(advKey(id));
+    s.delete(undoKey(id));
     s.put(left, LIBRARY);
   });
   channel?.postMessage({ deleted: id });
@@ -106,11 +107,63 @@ export async function deleteSaved(id: string): Promise<void> {
   if (unused.length) await delMany(unused, store);
 }
 
+// ---------------------------------------------------------------- undo history
+// Each adventure's history is stored under `undo:<id>`, so it survives reloads and every tab
+// undoes the same steps. A step is the adventure's XML before and after a change.
+
+export interface UndoStep {
+  before: string;
+  after: string;
+}
+interface History {
+  past: UndoStep[];
+  future: UndoStep[];
+}
+/** steps kept per adventure */
+export const MAX_UNDO = 100;
+const undoKey = (id: string) => 'undo:' + id;
+
+/** Adds a step to an adventure's history (and forgets the steps that could be redone). */
+export async function pushUndoStep(id: string, step: UndoStep): Promise<void> {
+  if (!store) return;
+  await inTransaction(async (s) => {
+    const h: History = (await promisifyRequest(s.get(undoKey(id)))) ?? { past: [], future: [] };
+    s.put({ past: [...h.past, step].slice(-MAX_UNDO), future: [] }, undoKey(id));
+  });
+  channel?.postMessage({ history: id });
+}
+
+/** Takes the step to undo (or redo) and moves it to the other list; undefined if there is none. */
+export async function takeUndoStep(id: string, dir: 'undo' | 'redo'): Promise<UndoStep | undefined> {
+  if (!store) return undefined;
+  let step: UndoStep | undefined;
+  await inTransaction(async (s) => {
+    const h: History = (await promisifyRequest(s.get(undoKey(id)))) ?? { past: [], future: [] };
+    const [from, to] = dir === 'undo' ? [h.past, h.future] : [h.future, h.past];
+    step = from.pop();
+    if (!step) return;
+    to.push(step);
+    s.put(h, undoKey(id));
+  });
+  if (step) channel?.postMessage({ history: id });
+  return step;
+}
+
+/** how many steps can be undone and redone */
+export async function undoCounts(id: string): Promise<{ undo: number; redo: number }> {
+  const h = store ? await get<History>(undoKey(id), store) : undefined;
+  return { undo: h?.past.length ?? 0, redo: h?.future.length ?? 0 };
+}
+
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('paradash') : undefined;
 
-/** Calls `saved(id)` whenever another tab saves an adventure, `deleted(id)` when it deletes one. */
-export function onChangedElsewhere(saved: (id: string) => void, deleted: (id: string) => void) {
+/**
+ * Calls `saved(id)` whenever another tab saves an adventure, `deleted(id)` when it deletes one
+ * and `history(id)` when it changes an adventure's undo history.
+ */
+export function onChangedElsewhere(saved: (id: string) => void, deleted: (id: string) => void, history: (id: string) => void) {
   channel?.addEventListener('message', (ev) => {
+    if (typeof ev.data?.history === 'string') history(ev.data.history);
     if (typeof ev.data?.saved === 'string') saved(ev.data.saved);
     if (typeof ev.data?.deleted === 'string') deleted(ev.data.deleted);
   });

@@ -15,6 +15,9 @@ import {
   savePdf,
   sha256Hex,
   updateSavedXml,
+  pushUndoStep,
+  takeUndoStep,
+  undoCounts,
   type LibraryEntry,
 } from './persist';
 import { mergeAdventures } from '../model/merge';
@@ -43,14 +46,6 @@ function uniqueId(base: string, taken: Iterable<string>): string {
   for (let i = 2; set.has(id); i++) id = `${base}-${i}`;
   return id;
 }
-
-interface Step {
-  before: Adventure;
-  after: Adventure;
-}
-
-/** undo steps kept per adventure */
-const MAX_UNDO = 200;
 
 class AppState {
   adv = $state<Adventure>(emptyAdventure());
@@ -137,6 +132,7 @@ class AppState {
     onChangedElsewhere(
       (id) => this.#changedElsewhere(id).catch((e) => (this.error = String(e))),
       (id) => this.#deletedElsewhere(id).catch((e) => (this.error = String(e))),
+      (id) => id === this.activeId && this.#updateCan(),
     );
     this.loaded = true;
   }
@@ -303,7 +299,6 @@ class AppState {
   async deleteAdventure(id: string) {
     if (id === this.activeId) clearTimeout(this.#saveTimer);
     await deleteSaved(id);
-    this.#history.delete(id);
     this.library = await loadLibrary();
     if (id === this.activeId) await this.#afterDelete();
   }
@@ -336,73 +331,73 @@ class AppState {
   }
 
   // ------------------------------------------------------------ undo
-  // Each adventure has its own history while the page is open. A step holds the adventure
-  // before and after a change. Undoing merges the step's reversal into what is shown now (the
-  // same merge as between tabs), so later changes, and changes from other tabs, are kept.
+  // Each adventure's history is kept in the browser's storage (see persist.ts), so it survives
+  // reloads and is shared by every tab: Undo takes back the latest change, made in any tab.
+  // Undoing merges the step's reversal into what is shown now (the same merge as between tabs),
+  // so later changes, and changes from other tabs, are kept.
 
-  #history = new Map<string, { past: Step[]; future: Step[] }>();
   /** the adventure as of the last step (or when it was shown); later changes are the next step */
-  #recorded: Adventure | null = null;
   #recordedXml = '';
+  /** history reads and writes of this tab, one after another */
+  #queue: Promise<unknown> = Promise.resolve();
 
-  #steps() {
-    let h = this.#history.get(this.activeId);
-    if (!h) this.#history.set(this.activeId, (h = { past: [], future: [] }));
-    return h;
+  #enqueue(fn: () => Promise<unknown>) {
+    this.#queue = this.#queue.then(fn).catch((e) => (this.error = String(e)));
+    return this.#queue;
   }
 
   #updateCan() {
-    const h = this.#history.get(this.activeId);
-    this.canUndo = !!h?.past.length;
-    this.canRedo = !!h?.future.length;
+    const id = this.activeId;
+    this.#enqueue(async () => {
+      const n = await undoCounts(id);
+      if (id !== this.activeId) return;
+      this.canUndo = n.undo > 0;
+      this.canRedo = n.redo > 0;
+    });
   }
 
   /** Makes the changes since the last step a step. */
   #record() {
-    const now = this.#snapshot();
-    const xml = serializeAdventure(now);
+    const xml = serializeAdventure(this.#snapshot());
     if (xml === this.#recordedXml) return;
-    if (this.#recorded) {
-      const h = this.#steps();
-      h.past.push({ before: this.#recorded, after: now });
-      if (h.past.length > MAX_UNDO) h.past.shift();
-      h.future = [];
-    }
-    this.#recorded = now;
+    const [id, before] = [this.activeId, this.#recordedXml];
     this.#recordedXml = xml;
-    this.#updateCan();
+    if (!before) return;
+    this.canUndo = true;
+    this.canRedo = false;
+    this.#enqueue(() => pushUndoStep(id, { before, after: xml }));
   }
 
   /** What is shown now is not a change to undo (just switched to, or came from another tab). */
   #markRecorded() {
-    this.#recorded = this.#snapshot();
-    this.#recordedXml = serializeAdventure(this.#recorded);
+    this.#recordedXml = serializeAdventure(this.#snapshot());
   }
 
   undo() {
-    this.#step('past', 'future');
+    this.#step('undo');
   }
 
   redo() {
-    this.#step('future', 'past');
+    this.#step('redo');
   }
 
-  #step(from: 'past' | 'future', to: 'past' | 'future') {
+  #step(dir: 'undo' | 'redo') {
     this.#record();
-    const h = this.#steps();
-    const step = h[from].pop();
-    if (!step) return;
-    h[to].push(step);
-    const [done, back] = from === 'past' ? [step.after, step.before] : [step.before, step.after];
-    const { adv } = mergeAdventures(done, this.#snapshot(), back, 'theirs');
-    this.adv = { ...adv, id: this.activeId };
-    this.#markRecorded();
+    const id = this.activeId;
+    this.#enqueue(async () => {
+      const step = await takeUndoStep(id, dir);
+      if (!step || id !== this.activeId) return;
+      const [done, back] = dir === 'undo' ? [step.after, step.before] : [step.before, step.after];
+      const { adv } = mergeAdventures(parseAdventure(done), this.#snapshot(), parseAdventure(back), 'theirs');
+      this.adv = { ...adv, id };
+      this.#markRecorded();
+      const sha = adv.source.sha256;
+      if (sha !== this.#pdfSha) {
+        if (sha) this.#openStoredPdf(sha);
+        else this.setPdf(null);
+      }
+    });
     this.#updateCan();
-    const sha = adv.source.sha256;
-    if (sha !== this.#pdfSha) {
-      if (sha) this.#openStoredPdf(sha);
-      else this.setPdf(null);
-    }
   }
 
   async setPdf(doc: PDFDocumentProxy | null, sha?: string) {
