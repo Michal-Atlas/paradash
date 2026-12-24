@@ -52,6 +52,11 @@ export interface Session {
 }
 
 export interface Adventure {
+  /**
+   * UUID that stays the same through export and open, so opening a file of an adventure
+   * that is already saved replaces it instead of adding a copy. Missing in older files.
+   */
+  id?: string;
   title: string;
   source: Source;
   chapters: Chapter[];
