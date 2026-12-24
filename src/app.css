@@ -84,6 +84,9 @@ body {
 }
 #app {
   height: 100vh;
+  /* the visible height: on phones 100vh also counts the space under the browser's own toolbar,
+     which hid the bottom bar when that toolbar sits at the bottom (e.g. Firefox for Android) */
+  height: 100dvh;
   display: flex;
   flex-direction: column;
 }
